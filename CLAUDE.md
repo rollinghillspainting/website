@@ -1,0 +1,84 @@
+# CLAUDE.md
+
+Read this before doing anything in this repo.
+
+## The project
+
+I am building the marketing website for Rolling Hills Painting Co., a new house painting company (established 2026).
+The people it is for are homeowners and small businesses looking for a painter.
+I am building it so they trust the company enough to request a free quote or call.
+
+## The stack
+
+- Plain HTML, CSS and vanilla JavaScript. No framework, no build step, no npm.
+- Hosted on GitHub Pages, so it is static only: no server code, no database, no way to receive form posts.
+- One font: Crimson Text from Google Fonts. Icons are an SVG sprite in `assets/icons/sprite.svg`.
+- Python 3.12 + Pillow only for `tools/web_images.py`. Python is not part of the site.
+- Do not suggest React, Tailwind, Jekyll, a static site generator, a CMS, or a JS library unless I ask.
+
+## The structure
+
+```
+index.html            home page
+services.html         one section per service (#interior #exterior #trim #color #commercial)
+our-work.html         photo gallery + photo viewer
+about.html
+contact.html          free-quote form
+404.html              GitHub Pages serves this for missing URLs
+favicon.ico
+.nojekyll             tells GitHub Pages to serve files as-is
+.gitignore
+CLAUDE.md             this file
+DESIGN.md             brand rules: colors, type, logos, photo catalog
+README.md             how to run, publish, and replace placeholders
+assets/css/site.css   the only stylesheet
+assets/js/site.js     the only script (menu, gallery filter, photo viewer, quote form)
+assets/icons/         favicons, share image, sprite.svg
+assets/images/        web photos the site loads: <name>.jpg (1600px) + <name>-sm.jpg (800px)
+assets/logos/         web logos with transparent backgrounds
+originals/photos/     original phone photos, gitignored, never loaded by the site
+originals/branding/   official brand PDF + logo PNGs from the designer
+design/design-system.html   one-page reference of tokens and components (not linked from the site)
+tools/web_images.py   makes the web copies in assets/images/ from originals/photos/
+```
+
+The HTML pages must stay in the repo root: GitHub Pages serves the site from there.
+New code goes in one of these. If something does not fit, tell me and we will decide together where it belongs.
+
+## What we have learned
+
+(2026-11-28)
+- Brand colors and type come from `originals/branding/brand-guidelines.pdf`. DESIGN.md has the exact hex values and the CSS variables. Use the `--rh-*` variables, never raw hex in components.
+- Brand orange `#f37330` fails contrast for text on cream (2.59:1) and white text on it fails too. Buttons and small orange text use `--rh-ember` `#b84a18`. Brand orange is for decoration and hover only.
+- Leaf `#84bb41` and amber `#faaa53` only work on forest backgrounds, never on cream.
+- The official logo PNGs have solid backgrounds. The site uses the keyed copies in `assets/logos/`, and each only works on the background in its name (`-for-light`, `-for-forest`, `-for-green`).
+- Only 5 of the 36 photos are landscape. Layouts are built for portrait (3:4) photos.
+- The header, footer, photo viewer and quote-CTA band are copied into every page. When you change one, change it in all six HTML files (404.html too).
+- Every path is relative (`assets/...`, never `/assets/...`) because a GitHub Pages project site lives at `username.github.io/repo-name/`. A leading slash breaks it.
+- 404.html is the exception: it sets a `<base>` tag with a small script, because GitHub serves it at whatever URL was missing.
+- The site has to be opened through a server (`python -m http.server 8000`), not by double-clicking: browsers block the icon sprite on `file://`.
+- The quote form cannot post anywhere on GitHub Pages. With `data-endpoint` empty it opens the visitor's email app; with a Formspree URL in `data-endpoint` it sends in the background.
+- Business details are placeholders: phone `(555) 010-0123`, email `hello@example.com`, license number, hours, the six town names, and the reviews. README.md has the full list.
+- Reviews must be real customer reviews. Never write or invent review text, even as filler that looks real.
+- The company started in 2026. Copy must not claim years of experience, awards, or anything the owner hasn't confirmed.
+- Three photos are kept off the site for privacy until cleared: `exterior-stone-house-front-porch` (house number), `commercial-entry-door-red-barnwood` (client's sign), `interior-garage-door-slate-gray` (photographer's reflection).
+- The before/after slider is built but commented out in our-work.html, waiting for real before/after photo pairs. Never fake a "before" photo.
+- `design/design-system.html` is also published as a claude.ai artifact and has no `<!doctype>` or `<head>` on purpose (the artifact adds them). It is a reference, not a site page.
+
+** UPDATE THIS AS WE GO AGENT **
+You have never seen the business. Do not guess facts about it (location, prices, services offered, licenses). Ask.
+
+## Rules
+
+- No secrets belong in this repo. If an API key, password or private form token ends up in a file, stop and tell me. (A Formspree form URL is public and is fine.)
+- Explain what you are about to change, and which files, before changing it.
+- Prefer the simplest version that works. One file over three. No config systems, no abstractions, no "for later" code.
+- Ask before adding a library, a CDN script, or a new tool.
+- One change at a time. Do not refactor files I did not ask about.
+- If you are unsure about the business, the design, or what I meant, ask. Guessing wastes more of my time than asking does.
+- Write code I can read. I am learning. Clear beats clever, always.
+- Check changes in a browser at desktop and phone width (about 400px) before saying they are done.
+
+## How I work
+
+I am a student learning this. When you write something non-obvious, add one short comment saying why, not what. If I ask what a line does and the answer is complicated, that line is probably too complicated.

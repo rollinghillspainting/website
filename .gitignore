@@ -1,0 +1,10 @@
+# Original phone photos: ~185 MB of masters the site never loads.
+# Keep a backup somewhere else (cloud drive). The site uses assets/images/.
+originals/photos/
+
+# OS and editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+__pycache__/
+.vscode/
