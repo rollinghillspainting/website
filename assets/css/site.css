@@ -35,6 +35,8 @@
   --measure: 38rem;
   --container: 72rem;
   --header-h: 76px;
+  /* paint roller cursor; hex is unavoidable inside a data URI (forest, green, cream) */
+  --cursor-roller: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M23 7h4v7H16v4' fill='none' stroke='%23fff' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M23 7h4v7H16v4' fill='none' stroke='%23245027' stroke-width='2' stroke-linejoin='round'/%3E%3Crect x='3' y='3' width='20' height='8' rx='2' fill='%23437738' stroke='%23fff' stroke-width='1.5'/%3E%3Crect x='5' y='5' width='16' height='2' rx='1' fill='%23f4f6d1' opacity='.6'/%3E%3Crect x='13.5' y='17' width='5' height='12' rx='2' fill='%23245027' stroke='%23fff' stroke-width='1.5'/%3E%3C/svg%3E") 4 4;
   color-scheme: light;
 }
 
@@ -53,6 +55,7 @@ a { color: var(--rh-green); text-underline-offset: 3px; }
 img { display: block; max-width: 100%; height: auto; }
 :focus-visible { outline: 3px solid var(--rh-ember); outline-offset: 2px; border-radius: 4px; }
 .on-dark :focus-visible { outline-color: var(--rh-amber); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
   html { scroll-behavior: auto; }
@@ -176,8 +179,11 @@ img { display: block; max-width: 100%; height: auto; }
 @media (max-width: 640px) { .page-hero .sun { width: 96px; top: auto; bottom: 12px; right: 8%; } } /* sets behind the hills, clear of the text */
 
 /* ---------- Story ---------- */
-.story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
-.story-photo img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: var(--radius); }
+.story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+/* The photo is lifted out of the layout so only the panel sets the row height.
+   The margins then keep the photo shorter than the panel at every screen width. */
+.story-photo { position: relative; margin-block: var(--sp-7); }
+.story-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: var(--radius); }
 .story-panel { background: var(--rh-forest); color: var(--rh-cream); border-radius: var(--radius); padding: var(--sp-7); margin-left: -12%; position: relative; box-shadow: var(--shadow); display: grid; gap: var(--sp-4); }
 .story-panel h2 { font-size: var(--fs-h2); }
 .story-panel p { font-size: 1.0625rem; }
@@ -186,7 +192,7 @@ img { display: block; max-width: 100%; height: auto; }
 .icon-btn { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid var(--rh-leaf); color: var(--rh-cream); text-decoration: none; }
 .icon-btn:hover { background: var(--rh-leaf); color: var(--rh-forest); }
 .icon-btn svg { width: 18px; height: 18px; }
-@media (max-width: 820px) { .story { grid-template-columns: 1fr; } .story-panel { margin: -14% var(--sp-4) 0; padding: var(--sp-5); } }
+@media (max-width: 820px) { .story { grid-template-columns: 1fr; } .story-photo { margin-block: 0; } .story-photo img { position: static; height: auto; aspect-ratio: 4/3; } .story-panel { margin: -14% var(--sp-4) 0; padding: var(--sp-5); } }
 
 /* ---------- Service tiles ---------- */
 .service-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-5); }
@@ -265,7 +271,7 @@ img { display: block; max-width: 100%; height: auto; }
 .gallery { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); }
 .gallery figure { margin: 0; position: relative; border-radius: var(--radius); overflow: hidden; aspect-ratio: 3/4; background: var(--rh-green); }
 .gallery figure.arch { border-radius: var(--radius-arch); }
-.gallery button { all: unset; display: block; width: 100%; height: 100%; cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M23 7h4v7H16v4' fill='none' stroke='%23fff' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M23 7h4v7H16v4' fill='none' stroke='%23245027' stroke-width='2' stroke-linejoin='round'/%3E%3Crect x='3' y='3' width='20' height='8' rx='2' fill='%23437738' stroke='%23fff' stroke-width='1.5'/%3E%3Crect x='5' y='5' width='16' height='2' rx='1' fill='%23f4f6d1' opacity='.6'/%3E%3Crect x='13.5' y='17' width='5' height='12' rx='2' fill='%23245027' stroke='%23fff' stroke-width='1.5'/%3E%3C/svg%3E") 4 4, zoom-in; }
+.gallery button { all: unset; display: block; width: 100%; height: 100%; cursor: var(--cursor-roller), zoom-in; }
 .gallery button:focus-visible { outline: 3px solid var(--rh-ember); outline-offset: -3px; }
 .gallery img { width: 100%; height: 100%; object-fit: cover; transition: transform .4s ease; }
 .gallery figure:hover img { transform: scale(1.04); }
@@ -288,7 +294,17 @@ img { display: block; max-width: 100%; height: auto; }
 /* ---------- Service area ---------- */
 .area { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-8); align-items: center; }
 .area-map { background: var(--rh-paper); border: 1px solid var(--rh-line); border-radius: var(--radius); aspect-ratio: 4/3; overflow: hidden; }
-.area-map svg { width: 100%; height: 100%; display: block; }
+.area-map svg { width: 100%; height: 100%; display: block; background: var(--rh-ink); }
+.area-map .county { fill: var(--rh-forest); stroke: var(--rh-green); stroke-width: 1; stroke-linejoin: round; }
+.area-map .county.is-served { fill: var(--rh-green); stroke: var(--rh-leaf); }
+.area-map .state-line { stroke: var(--rh-cream); stroke-width: 1.5; stroke-dasharray: 5 4; opacity: .55; }
+/* three see-through rings stack, so the middle reads darkest, like ripples from Lancaster */
+.area-map .ring { fill: var(--rh-orange); opacity: .28; }
+.area-map .map-pin { fill: var(--rh-cream); stroke: var(--rh-ember); stroke-width: 2; }
+.area-map .map-pin-icon { color: var(--rh-ember); }
+.area-map text { font-family: var(--font); font-weight: 700; }
+.area-map .county-label { fill: var(--rh-cream); font-size: 13px; letter-spacing: .06em; paint-order: stroke; stroke: var(--rh-ink); stroke-width: 3px; stroke-linejoin: round; }
+.area-map .state-label { fill: var(--rh-cream); font-size: 10px; letter-spacing: .14em; opacity: .7; }
 .area h2 { font-size: var(--fs-h1); line-height: 1.05; }
 .area .copy { display: grid; gap: var(--sp-4); }
 .town-list { display: flex; flex-wrap: wrap; gap: var(--sp-2); list-style: none; padding: 0; }
@@ -346,6 +362,23 @@ fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
 .cta-band .sun { position: absolute; right: 8%; top: 18%; width: clamp(120px, 22vw, 240px); aspect-ratio: 1; border-radius: 50%; background: var(--rh-orange); }
 .cta-band svg.cta-hills { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 45%; }
 @media (max-width: 640px) { .cta-band .sun { width: 100px; top: auto; bottom: 34%; right: 6%; } }
+
+/* ---------- Scrolling van (drawn by site.js from assets/images/van.svg) ---------- */
+/* The layer covers the whole page so the van scrolls with the content for free;
+   overflow: clip stops a van driving off the edge from making the page scroll sideways. */
+.van-layer { position: absolute; left: 0; top: 0; width: 100%; overflow: clip; pointer-events: none; z-index: 40; transition: opacity .2s; }
+.van-layer.is-hidden { opacity: 0; }
+.van { position: absolute; left: 0; top: 0; will-change: transform; }
+.van-art { display: block; width: var(--van-w, 120px); height: auto; aspect-ratio: 1672 / 750; overflow: visible; }
+@media (max-width: 720px) { .van-art { --van-w: 90px; } }
+/* Hooks inside the drawing. site.js sets --bounce, --dip, --spin and --lamp on .van-art;
+   they reach inside each <use>d view because custom properties inherit. */
+.van-body { transform-box: fill-box; transform-origin: 50% 100%; transform: translateY(var(--bounce, 0px)) rotate(var(--dip, 0deg)); }
+.van-wheel { transform-box: fill-box; transform-origin: center; transform: rotate(var(--spin, 0rad)); }
+.van-lamp { opacity: var(--lamp, 0); }
+/* Where the road runs along a row of photos, site.js gives every other photo this class,
+   lifting it one layer above the van, so the van weaves over one photo and under the next. */
+.covers-van { position: relative; z-index: 41; }
 
 /* ---------- Footer ---------- */
 .site-footer { background: var(--rh-forest); color: var(--rh-cream); border-top: 1px solid rgb(244 246 209 / .15); }

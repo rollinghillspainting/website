@@ -32,13 +32,14 @@ CLAUDE.md             this file
 DESIGN.md             brand rules: colors, type, logos, photo catalog
 README.md             how to run, publish, and replace placeholders
 assets/css/site.css   the only stylesheet
-assets/js/site.js     the only script (menu, gallery filter, photo viewer, quote form)
+assets/js/site.js     the only script (menu, gallery filter, photo viewer, quote form, scrolling van)
 assets/icons/         favicons, share image, sprite.svg
-assets/images/        web photos the site loads: <name>.jpg (1600px) + <name>-sm.jpg (800px)
+assets/images/        web photos the site loads: <name>.jpg (1600px) + <name>-sm.jpg (800px), plus van.svg (the scrolling van's 8 views)
 assets/logos/         web logos with transparent backgrounds
 originals/photos/     original phone photos, gitignored, never loaded by the site
 originals/branding/   official brand PDF + logo PNGs from the designer
 design/design-system.html   one-page reference of tokens and components (not linked from the site)
+design/van-animation.md     design of the scrolling van; van-animation-plan.md is its build plan
 tools/web_images.py   makes the web copies in assets/images/ from originals/photos/
 ```
 
@@ -58,11 +59,15 @@ New code goes in one of these. If something does not fit, tell me and we will de
 - 404.html is the exception: it sets a `<base>` tag with a small script, because GitHub serves it at whatever URL was missing.
 - The site has to be opened through a server (`python -m http.server 8000`), not by double-clicking: browsers block the icon sprite on `file://`.
 - The quote form cannot post anywhere on GitHub Pages. With `data-endpoint` empty it opens the visitor's email app; with a Formspree URL in `data-endpoint` it sends in the background.
-- Business details are placeholders: phone `(555) 010-0123`, email `hello@example.com`, license number, hours, the six town names, and the reviews. README.md has the full list.
+- Business details are placeholders: phone `(555) 010-0123`, email `hello@example.com`, license number, hours, and the reviews. README.md has the full list.
 - Reviews must be real customer reviews. Never write or invent review text, even as filler that looks real.
 - The company started in 2026. Copy must not claim years of experience, awards, or anything the owner hasn't confirmed.
 - Three photos are kept off the site for privacy until cleared: `exterior-stone-house-front-porch` (house number), `commercial-entry-door-red-barnwood` (client's sign), `interior-garage-door-slate-gray` (photographer's reflection).
 - The before/after slider is built but commented out in our-work.html, waiting for real before/after photo pairs. Never fake a "before" photo.
+- Service area (confirmed 2026-11-28): Lancaster County, PA, plus York, Chester, Lebanon and Berks counties. The map rings center on the middle of Lancaster County, not a shop address, on purpose. The map in index.html and contact.html was drawn once from US Census county outlines; changing which counties are highlighted means regenerating the outlines, so ask.
+- (2026-11-29) Icons come from Tabler Icons (tabler.io/icons, MIT) and Lucide (lucide.dev, ISC), copied as paths into `sprite.svg`, not loaded as a library. Get a new icon from Tabler first (24px grid, 2px round strokes) and Lucide if Tabler lacks it. Keep the license notice at the top of `sprite.svg`. The design-system page has its own copy of the sprite; update both.
+- (2026-11-29) The scrolling van: a drawing of the owner's real 2016 Chevy Express drives a road through the page and parks at the button marked `data-van-park` (one per page; a page without one, like 404, gets no van). The road is built from the page layout, so layout changes need no van changes. Along rows of photos it weaves over one photo and under the next; the photo frames it may weave through are listed in `site.js` (`VAN_PHOTOS`), so add a new photo-frame class there. The van holds page scrolling so the page can't outrun it, except with reduced motion. Design: `design/van-animation.md`.
+- The van's views in `assets/images/van.svg` were traced from the owner's reference drawings with scratch scripts that aren't in the repo. To change a view, edit the SVG, or ask to re-trace it. Never add a Chevy bowtie.
 - `design/design-system.html` is also published as a claude.ai artifact and has no `<!doctype>` or `<head>` on purpose (the artifact adds them). It is a reference, not a site page.
 
 ** UPDATE THIS AS WE GO AGENT **

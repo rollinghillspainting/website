@@ -47,8 +47,6 @@ Find and replace these across all `.html` files:
 | `hello@example.com` | every page | Real email |
 | `License #000000` | footer, every page | License / insurance line, or delete it |
 | `Mon–Fri · 7am–5pm` and the lines after it | footer, every page | Real hours |
-| `Maple Grove`, `Cedar Ridge`, `Oak Hollow`, `Millbrook`, `Fairview`, `Stone Bridge` | `index.html`, `contact.html` (map labels and list) | Real towns |
-| `about 25 miles` | `index.html`, `contact.html` | Real service radius |
 | `[Customer review goes here…]`, `[Customer name]` | `index.html` reviews | Real reviews only |
 | `href="#"` on the Facebook / Instagram buttons | `about.html` | Real profile links |
 
@@ -74,6 +72,10 @@ The form has a hidden honeypot field to cut down on spam bots.
 3. Copy an existing `<figure>` in `our-work.html`, then change the file names, alt text and caption.
 
 A **before/after slider** is built and ready. In `our-work.html`, find the commented `BEFORE / AFTER` section, point it at a real before photo and after photo, and uncomment it.
+
+## The scrolling van
+
+A drawing of the company van drives through each page as visitors scroll and parks at the quote button. It runs on the five main pages: the button it parks at carries `data-van-park`. To turn the van off on a page, remove that attribute. To turn it off everywhere, remove it from all five pages. The drawing is `assets/images/van.svg`; how it moves is described in `design/van-animation.md`.
 
 ## Photos left out on purpose
 
