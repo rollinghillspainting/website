@@ -91,26 +91,13 @@ The `data-van-park` attribute is also the switch: a page with no button marked t
 
 ## 3. Motion
 
-Changed 2026-11-29 at the owner's request: the van drives at its own speed and the page waits for it ("scroll-jacking").
+Changed 2026-11-29: the owner tried holding the page back ("scroll-jacking") and didn't like it, because it made it hard to stop in the middle of a section. The page now scrolls freely and the van is tied to the scroll.
 
-**Following the reader.** Picture a line across the window, 60% of the way down. Each crossing belongs to the stretch of scrolling where its band passes through the middle of the screen. The drives down belong to the scrolling in between. So every scroll position points to one spot on the road, and the van drives there.
-
-**Driving.** The van has a top speed (1600px/s) and speeds up and brakes smoothly. It slows to 380px/s through every curve, and the body dips forward slightly when it brakes.
-
-**Holding the page.** The page may only run a short way ahead of the van, or behind it: 40% of the window height along the road, so the van never slips up under the sticky header. Scrolling faster than that doesn't move the page further: it waits until the van catches up.
-- **Wheel, trackpad, and the arrow, space and Page Up/Down keys:** handled by `site.js`, which scrolls the page itself and stops it at the limit.
-- **Touch:** the page scrolls as normal, and is pulled back to the limit if a swipe goes past it.
-- **Not held:**
-  - dragging the scrollbar;
-  - the Home and End keys;
-  - links to a spot on the page;
-  - moving between links with Tab.
-
-  These jump straight there, and the van simply appears in the right spot, so the scrollbar, deep links and keyboard navigation keep working.
-- **Also not held:**
-  - while the phone menu or the photo viewer is open;
-  - inside anything that scrolls on its own;
-  - with reduced motion.
+**Following the reader.** Picture a line across the window, 60% of the way down. Each crossing belongs to the stretch of scrolling where its band passes through the middle of the screen. The drives down belong to the scrolling in between. So every scroll position is one exact spot on the road:
+- **No lag:** the van is always on screen. Scroll fast and it moves fast; scroll slowly and it drives slowly.
+- **Stopping:** it stops exactly when the page stops, wherever that is.
+- **Smoothing:** a very short easing (about 0.07s) smooths out jerky scroll steps.
+- **Nothing is held:** the scrollbar, keys, links and touch all work as normal.
 
 **Curves.** Through a curve, the view follows the van's heading: side, then the corner view, then front (or rear).
 
@@ -120,7 +107,7 @@ Changed 2026-11-29 at the owner's request: the van drives at its own speed and t
 
 **Wheels.** In the two straight side views the wheels spin at a speed that matches the distance travelled. In the other views the wheels are seen from an angle, so they don't spin. The van is in those views only for short moments.
 
-**Stopping.** When the van comes to a stop, it settles on its springs: one or two small, fading bounces. Then it sits still.
+**Stopping.** When the scrolling stops and the van comes to rest, it settles on its springs: one or two small, fading bounces. Then it sits still.
 
 **Scrolling up: backing up or turning around.**
 - **Short moves the other way:** the van reverses along the road, with the wheels turning backwards. This keeps small scroll nudges from making it spin around.

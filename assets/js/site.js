@@ -141,9 +141,7 @@
     const FRONT_W = 0.46;        // the front view is about this fraction of the side view's length
     const WHEEL_R = 120 / ART_W; // wheel radius as a fraction of the van's length
     const READ = 0.6;            // the van stays near this line on screen (0 = top, 1 = bottom)
-    const MAX_V = 1600, ACCEL = 2600, BRAKE = 3000, CURVE_V = 380; // px/s and px/s²
-    const LEAD = 0.4;            // the page may run this many window-heights ahead of the van before it waits
-                                 // (any more and the van could slip up under the sticky header)
+    const FOLLOW = 0.07;         // seconds the van takes to settle onto its scroll position (smooths jerky scroll steps)
     const TURN_TIME = 0.45;      // seconds to swing around
     const TURNS = { // the views a turn steps through, from one facing to the opposite one
       'right>left': ['right', 'down-right', 'down', 'down-left', 'left'],
@@ -165,13 +163,11 @@
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     let route = null, W = 120, H = 54;
-    // s = how far along the route the van is, v = its speed along the route,
+    // s = how far along the route the van is, v = its speed along the route (px/s),
     // facing = +1 along the route or -1 turned around.
     let s = 0, v = 0, facing = 1, view = 'right', turn = null, backedUp = 0;
     let dip = 0, dipV = 0, bounce = 0, bounceV = 0, spin = 0, tilt = 0, prevFwd = 0;
     let moving = false, parked = false, lampT = -1, lastTime = 0;
-    // Scroll holding: where the visitor asked the page to go, and what moved it last.
-    let wantY = null, ourY = scrollY, lastInput = -1e9, touching = false, touchEnd = -1e9;
 
     function pageBox(el) {
       const r = el.getBoundingClientRect();
@@ -201,7 +197,7 @@
     /* The route: a road that zig-zags down the page. It runs straight across in the clear bands
        between content and behind rows of photos, drops straight down the side margins, and
        turns from one to the other in big curves at the page edges.
-       Returns the points (page px; s = distance along the route), the curves, and the keys
+       Returns the points (page px; s = distance along the route) and the keys
        that say which scroll position belongs to which point. */
     function buildRoute() {
       const vw = document.documentElement.clientWidth, vh = innerHeight;
@@ -323,7 +319,7 @@
       const along = (from, to, d) => { const L = dist(from, to) || 1; return { x: from.x + (to.x - from.x) * d / L, y: from.y + (to.y - from.y) * d / L }; };
       const run = [0]; // distance along the unrounded line, to keep each curve within half of its stretch
       for (let i = 1; i < raw.length; i++) run.push(run[i - 1] + dist(raw[i - 1], raw[i]));
-      const pts = [], cornerMid = [], curveIdx = [];
+      const pts = [], cornerMid = [];
       for (let i = 0; i < raw.length; i++) {
         const p = raw[i], c = corners.indexOf(i);
         if (c < 0) { pts.push(p); continue; }
@@ -361,17 +357,14 @@
         }
         pts.length = back.keep;
         const kindA = pts.length ? pts[pts.length - 1].kind : 'across';
-        const start = pts.length;
         arc.forEach((q, n) => {
           pts.push({ x: q.x, y: q.y, kind: n ? 'curve' : kindA });
           if (n === 6) cornerMid.push(pts.length - 1);
         });
-        curveIdx.push([start, pts.length - 1]);
         i = fwd.j - 1; // carry on from the first point after the curve
       }
       let total = 0;
       pts.forEach((p, i) => { if (i) total += dist(pts[i - 1], p); p.s = total; });
-      const curves = curveIdx.map(([a, b]) => ({ a: pts[a].s, b: pts[b].s }));
       // Each crossing belongs to the stretch of scrolling where its gap passes through the middle of the screen.
       const keys = [];
       legs.forEach((leg, k) => {
@@ -380,7 +373,7 @@
         keys.push({ read: leg.y - h, s: k ? pts[cornerMid[2 * k - 1]].s : 0 });
         keys.push({ read: leg.y + h, s: next ? pts[cornerMid[2 * k]].s : total });
       });
-      return { pts, curves, keys, L: total };
+      return { pts, keys, L: total };
     }
 
     // Where the scroll position asks the van to be (route distance).
@@ -392,17 +385,6 @@
       }
       return route.L;
     }
-    // The other way round: the scroll position that belongs to route distance d.
-    function scrollFor(d) {
-      const k = route.keys;
-      if (d <= k[0].s) return -Infinity;
-      if (d >= route.L) return Infinity;
-      for (let i = 1; i < k.length; i++) {
-        if (d <= k[i].s) return k[i - 1].read + (k[i].read - k[i - 1].read) * (d - k[i - 1].s) / ((k[i].s - k[i - 1].s) || 1) - innerHeight * READ;
-      }
-      return Infinity;
-    }
-
     function pointAt(d) {
       const p = route.pts;
       let lo = 1, hi = p.length - 1;
@@ -454,41 +436,7 @@
       art.style.setProperty('--lamp', lampT >= 0 ? Math.sin(Math.PI * Math.min(1, lampT / 0.45)).toFixed(3) : '0');
     }
 
-    /* Holding the page: scrolling by wheel, trackpad or the arrow, space and page keys goes
-       through here, and the page may only run a short way ahead of (or behind) the van.
-       Jumps the visitor didn't scroll to (scrollbar, Home/End, links to a spot on the page)
-       aren't held: the van just appears there. */
     const busy = () => (menu && menu.classList.contains('open')) || (viewer && viewer.open);
-    const maxY = () => document.documentElement.scrollHeight - innerHeight;
-    const scrollsItself = el => { // a box inside the page that scrolls on its own keeps its own wheel
-      for (; el instanceof Element && el !== document.body; el = el.parentElement) {
-        const o = getComputedStyle(el).overflowY;
-        if ((o === 'auto' || o === 'scroll') && el.scrollHeight > el.clientHeight) return true;
-      }
-      return false;
-    };
-    function ask(dy) {
-      wantY = Math.max(0, Math.min(maxY(), (wantY === null ? scrollY : wantY) + dy));
-      lastInput = performance.now();
-    }
-    if (!reduceMotion) {
-      addEventListener('wheel', e => {
-        if (e.ctrlKey || busy() || Math.abs(e.deltaX) > Math.abs(e.deltaY) || scrollsItself(e.target)) return;
-        e.preventDefault();
-        ask(e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? innerHeight : 1));
-      }, { passive: false });
-      addEventListener('keydown', e => {
-        if (e.altKey || e.ctrlKey || e.metaKey || busy() || (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable], button, dialog'))) return;
-        const page = innerHeight * 0.875;
-        const dy = { ArrowDown: 40, ArrowUp: -40, PageDown: page, PageUp: -page, ' ': e.shiftKey ? -page : page }[e.key];
-        if (dy === undefined) return;
-        e.preventDefault();
-        ask(dy);
-      });
-      addEventListener('touchstart', () => { touching = true; lastInput = performance.now(); }, { passive: true });
-      addEventListener('touchend', () => { touching = false; touchEnd = performance.now(); }, { passive: true });
-    }
-    const jump = y => { ourY = y; scrollTo({ top: y, behavior: 'instant' }); };
 
     function frame(now) {
       const dt = Math.min(0.05, (now - (lastTime || now)) / 1000);
@@ -497,60 +445,33 @@
       layer.classList.toggle('is-hidden', !!busy() ||
         (vw <= 720 && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName)));
 
-      // The page may be at most this far ahead of the van, or behind it.
-      const lead = vh * LEAD, lo =Math.max(0, scrollFor(s - lead)), hi = Math.min(maxY(), scrollFor(s + lead));
-      const fingers = touching || now - touchEnd < 900; // a swipe and its glide afterwards
-      if (wantY !== null) {
-        const goal = Math.max(lo, Math.min(hi, wantY));
-        const y = Math.abs(goal - scrollY) < 0.5 ? goal : scrollY + (goal - scrollY) * (1 - Math.exp(-dt / 0.09));
-        jump(y);
-        wantY = Math.max(lo - vh, Math.min(hi + vh, wantY)); // a hard flick doesn't keep scrolling long after
-        if (now - lastInput > 1200 && Math.abs(goal - scrollY) < 1) wantY = null;
-      } else if (fingers && (scrollY > hi + 1 || scrollY < lo - 1)) {
-        jump(Math.max(lo, Math.min(hi, scrollY)));
-      } else if (Math.abs(scrollY - ourY) > 1 && now - lastInput > 300 && !fingers) {
-        s = targetS(); v = 0; // moved by the scrollbar, a link or Home/End: the van is simply there
-      }
-      ourY = scrollY;
+      // The van's spot comes straight from the scroll position, so it never falls behind and
+      // stops exactly when the page stops. The short easing only smooths out jerky scroll steps.
+      const target = targetS(), before = s;
+      s += (target - s) * (dt ? 1 - Math.exp(-dt / FOLLOW) : 1);
+      if (Math.abs(target - s) < 0.3) s = target;
+      const ds = s - before;
+      v = dt ? ds / dt : 0;
+      const p = pointAt(s);
 
-      const target = targetS(), diff = target - s;
-      let p = pointAt(s);
-
-      // Backing up a long way: the van swings around and drives back facing forward.
+      // Scrolling back up a long way: the van swings around and drives back facing forward.
+      if (ds * facing < 0) backedUp -= ds * facing; else if (ds * facing > 0) backedUp = 0;
       if (turn) {
         turn.t += dt;
         if (turn.t >= TURN_TIME) { facing = -facing; turn = null; }
       } else if (backedUp > vh / 3) {
         const from = viewAt(p, facing), to = viewAt(p, -facing), back = TURNS[to + '>' + from];
         turn = { t: 0, steps: TURNS[from + '>' + to] || (back ? [...back].reverse() : [from, to]) };
-        backedUp = 0; v = 0;
+        backedUp = 0;
       }
 
-      const before = s;
-      if (!turn) {
-        // Speed: head for the target, brake to arrive, and slow down for curves.
-        let want = Math.sign(diff) * Math.min(MAX_V, Math.sqrt(2 * BRAKE * Math.abs(diff)));
-        route.curves.forEach(c => {
-          const d = diff > 0 ? c.a - s : s - c.b; // distance to the curve in the direction of travel
-          const limit = d <= 0 && (diff > 0 ? s < c.b : s > c.a) ? CURVE_V : d > 0 && d < Math.abs(diff) ? Math.sqrt(CURVE_V ** 2 + 2 * BRAKE * d) : Infinity;
-          want = Math.sign(want) * Math.min(Math.abs(want), limit);
-        });
-        const rate = (Math.abs(want) > Math.abs(v) && want * v >= 0 ? ACCEL : BRAKE) * dt;
-        v += Math.max(-rate, Math.min(rate, want - v));
-        if (Math.abs(diff) < 0.5 && Math.abs(v) < 8) v = 0;
-        s = Math.max(0, Math.min(route.L, s + v * dt));
-        p = pointAt(s);
-      }
-      const ds = s - before;
-      if (ds * facing < 0) backedUp -= ds * facing; else if (ds * facing > 0) backedUp = 0;
-
-      // Springs: the body pitches as the van speeds up and brakes, and settles when it stops.
+      // Springs: the body pitches as the van speeds up and slows down, and settles when it stops.
       const fwd = v * facing;                          // speed in the direction the van faces
       const accel = dt ? (fwd - prevFwd) / dt : 0;
       prevFwd = fwd;
       if (Math.abs(fwd) > 60) moving = true;
       if (moving && Math.abs(fwd) < 5) { moving = false; bounceV += 22; } // settles on its springs as it stops
-      dipV += (180 * (Math.max(-1, Math.min(1, -accel / BRAKE)) * 1.5 - dip) - 9 * dipV) * dt;
+      dipV += (180 * (Math.max(-1, Math.min(1, -accel / 4000)) * 1.5 - dip) - 9 * dipV) * dt;
       dip += dipV * dt;
       bounceV += (-180 * bounce - 9 * bounceV) * dt;
       bounce += bounceV * dt;
