@@ -16,28 +16,22 @@
     menuBtn.addEventListener('click', () => setOpen(menuBtn.getAttribute('aria-expanded') !== 'true'));
     mobileNav.addEventListener('click', e => { if (e.target.closest('a')) setOpen(false); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && mobileNav.classList.contains('open')) { setOpen(false); menuBtn.focus(); } });
-    matchMedia('(min-width: 901px)').addEventListener('change', e => { if (e.matches) setOpen(false); });
+    matchMedia('(min-width: 961px)').addEventListener('change', e => { if (e.matches) setOpen(false); });
   }
 
   /* ---------- Footer year ---------- */
   $$('[data-year]').forEach(el => { el.textContent = new Date().getFullYear(); });
 
-  /* ---------- Before / after sliders ---------- */
-  $$('.ba').forEach(ba => {
-    const r = $('input[type=range]', ba);
-    if (r) r.addEventListener('input', () => ba.style.setProperty('--pos', r.value + '%'));
-  });
-
-  /* ---------- Gallery filter ---------- */
-  $$('[data-filter-for]').forEach(group => {
-    const gallery = document.getElementById(group.dataset.filterFor);
-    group.addEventListener('click', e => {
-      const b = e.target.closest('button[data-f]'); if (!b) return;
-      $$('button[data-f]', group).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-      const f = b.dataset.f;
-      $$('figure', gallery).forEach(fig => { fig.hidden = !(f === 'all' || fig.dataset.k === f); });
+  /* ---------- Highlight the menu link for the section on screen ---------- */
+  const navLinks = $$('.site-nav a, .mobile-nav a:not(.btn)');
+  // The margins shrink the watched area to a thin line near the middle of the screen, so only one section crosses it.
+  const spy = new IntersectionObserver(entries => entries.forEach(entry => {
+    navLinks.forEach(link => {
+      if (link.hash !== '#' + entry.target.id) return;
+      if (entry.isIntersecting) link.setAttribute('aria-current', 'true'); else link.removeAttribute('aria-current');
     });
-  });
+  }), { rootMargin: '-45% 0px -54% 0px' });
+  $$('main > section').forEach(section => spy.observe(section));
 
   /* ---------- Lightbox ---------- */
   const lb = $('#lightbox');
@@ -48,11 +42,11 @@
       idx = (i + items.length) % items.length;
       const fig = items[idx], thumb = $('img', fig);
       img.src = fig.dataset.full; img.alt = thumb.alt;
-      cap.textContent = $('figcaption', fig)?.textContent || '';
+      cap.textContent = $$('figcaption > *', fig).map(line => line.textContent).join(' · ');
     };
     $$('.gallery[data-lightbox]').forEach(g => g.addEventListener('click', e => {
       const btn = e.target.closest('button'); if (!btn) return;
-      items = $$('figure', g).filter(f => !f.hidden);
+      items = $$('figure', g);
       show(items.indexOf(btn.closest('figure')));
       lb.showModal();
     }));
@@ -88,44 +82,42 @@
     form.addEventListener('submit', async e => {
       e.preventDefault();
       if (val('q-company')) return; // honeypot: bots fill hidden fields
-      const name = val('q-name'), phoneDigits = val('q-phone').replace(/\D/g, ''), email = val('q-email');
+      const name = val('q-name'), phoneDigits = val('q-phone').replace(/\D/g, '');
       const ok = [
         setErr('q-name', name ? '' : 'Add your name so we know who to ask for.'),
         setErr('q-phone', phoneDigits.length >= 10 ? '' : 'Enter a 10-digit phone number so we can call you back.'),
-        setErr('q-email', !email || /^\S+@\S+\.\S+$/.test(email) ? '' : 'That email looks incomplete. Check for the @ and the domain.'),
+        setErr('q-town', val('q-town') ? '' : 'Add your town.'),
+        setErr('q-project', val('q-project') ? '' : 'Tell us what room or project you have in mind.'),
       ].every(Boolean);
       if (!ok) { say(''); $('[aria-invalid=true]', form).focus(); return; }
 
-      const data = new FormData(form);
-      const scope = data.getAll('scope').join(', ') || 'Not specified';
       const endpoint = (form.dataset.endpoint || '').trim();
-      const btn = $('button[type=submit]', form);
+      const data = new FormData(form), btn = $('button[type=submit]', form);
 
       if (endpoint) {
         btn.disabled = true; say('Sending…');
         try {
           const res = await fetch(endpoint, { method: 'POST', body: data, headers: { Accept: 'application/json' } });
           if (!res.ok) throw new Error(res.status);
-          form.reset(); say('Thanks! Your request is in. We usually call back within one business day.');
+          form.hidden = true;
+          const thanks = $('#q-thanks');
+          thanks.hidden = false; thanks.focus(); // moving focus makes screen readers announce it
         } catch {
           say('That didn’t go through. Please try again, or call us instead.', true);
         } finally { btn.disabled = false; }
         return;
       }
 
-      const body = [
-        `Name: ${name}`, `Phone: ${val('q-phone')}`, email && `Email: ${email}`,
-        `Work: ${scope}`, `Timing: ${val('q-when')}`, val('q-msg') && `\n${val('q-msg')}`,
-      ].filter(Boolean).join('\n');
+      const body = [`Name: ${name}`, `Phone: ${val('q-phone')}`, `Town: ${val('q-town')}`, '', val('q-project')].join('\n');
       const href = `mailto:${form.dataset.email}?subject=${encodeURIComponent('Quote request from ' + name)}&body=${encodeURIComponent(body)}`;
-      say('Opening your email app with your request filled in. Just press send.');
+      say('Your email app should open with your request filled in. Press send there to finish, or call us if it doesn’t open.');
       window.location.href = href;
     });
   }
 
   /* ---------- Scrolling van ----------
      A drawing of the company van drives through the gaps between sections as the
-     visitor scrolls, and parks at the button marked data-van-park.
+     visitor scrolls, and parks below the quote form (marked data-van-park).
      The full design is in design/van-animation.md. */
   const vanPark = $('[data-van-park]');
   if (vanPark) {
@@ -150,7 +142,7 @@
     // What counts as content the van must drive around (decoration like the hills doesn't).
     const CONTENT = 'img, video, iframe, svg, p, h1, h2, h3, h4, li, blockquote, figcaption, dt, dd, label, input, select, textarea, button, .btn, table, .stars';
     // Photo frames: the road may run along a row of these, weaving over one and under the next.
-    const VAN_PHOTOS = '.gallery figure, .story-photo, .svc-photo, .service .ph';
+    const VAN_PHOTOS = '.ph';
 
     const layer = document.createElement('div');
     layer.className = 'van-layer';
@@ -213,7 +205,8 @@
       // Content the van must keep clear of. Photo frames (and what's inside them) are marked as
       // photos: the van may drive over or under those, so they don't block the road.
       const boxes = $$('main section *')
-        .filter(el => !el.closest('.hills, .cta-hills, .sun, dialog, .van-layer') && (el.matches(CONTENT) || drawn(el)))
+        .filter(el => !el.closest('.hills-banner, .sun') && (!el.checkVisibility || el.checkVisibility())) // checkVisibility: skip the closed story timeline
+        .filter(el => el.matches(CONTENT) || drawn(el))
         .map(el => Object.assign(pageBox(el), { cover: !!el.closest(VAN_PHOTOS) }))
         .filter(b => b.right - b.left > 1 && b.bottom - b.top > 1);
       const solid = boxes.filter(b => !b.cover);
@@ -262,29 +255,19 @@
         legs.push(leg);
       };
       const straight = y => (a, b) => [{ x: a, y }, { x: b, y }];
-      const parkBox = pageBox(park), inCta = parkSec.classList.contains('cta-band');
-      const stopAt = inCta ? pageBox(parkSec).top + 1 : parkBox.bottom; // crossings must start above here
+      const parkBox = pageBox(park), hills = $('.van-road');
       lines.forEach(({ y, band, photos }) => {
-        const hero = !photos && $$('.page-hero').find(h => { const hb = pageBox(h); return hb.bottom > band.a && hb.bottom <= band.b + 1; });
-        if (hero && $('.hills path', hero)) {
-          const hills = $('.hills path', hero);
+        const hillY = hills && pageBox(hills).bottom; // the hills sit in the clear band above the quote form
+        if (!photos && hills && hillY > band.a && hillY < band.b) {
           add({ y: crest(hills, vw / 2, vw / 2)[0].y, make: (a, b) => crest(hills, a, b), keep: true });
-        } else if (band.a < stopAt && y < stopAt) {
+        } else if (y < parkBox.bottom) {
           add({ y, make: straight(y), photos });
         }
       });
-      // The last crossing: along the quote band's hills to beside the buttons, or under the form's button.
-      let parkX;
-      if (inCta) {
-        const buttons = $$('.btn', park.closest('.actions') || park.parentNode).map(pageBox);
-        parkX = Math.min(Math.max(...buttons.map(b => b.right)) + 14 + W / 2, vw - W / 2 - 8);
-        const hills = $('.cta-hills path', parkSec);
-        add({ y: crest(hills, vw - 1, vw - 1)[0].y, make: (a, b) => crest(hills, a, b), keep: true });
-      } else {
-        const band = gapsOf(all).find(b => b.a >= parkBox.bottom - 1) || { a: parkBox.bottom, b: parkBox.bottom + H + 40 };
-        parkX = (parkBox.left + parkBox.right) / 2;
-        add({ y: lineY(band), make: straight(lineY(band)), keep: true });
-      }
+      // The last crossing: below the form, ending under its middle.
+      const parkX = (parkBox.left + parkBox.right) / 2;
+      const parkY = lineY({ a: all[all.length - 1][1], b: pageBox(parkSec).bottom });
+      add({ y: parkY, make: straight(parkY), keep: true });
 
       // Lay the road: straight crossings that alternate direction (the last always drives right
       // to left), joined by straight drives down the margins.
@@ -366,12 +349,16 @@
       let total = 0;
       pts.forEach((p, i) => { if (i) total += dist(pts[i - 1], p); p.s = total; });
       // Each crossing belongs to the stretch of scrolling where its gap passes through the middle of the screen.
+      // The last one is near the bottom of the page, so it has to finish before the page runs out of scroll.
+      const lastRead = document.documentElement.scrollHeight - vh + vh * READ - 4;
       const keys = [];
       legs.forEach((leg, k) => {
         const next = legs[k + 1], prev = legs[k - 1];
         const h = Math.min(vh * 0.22, next ? (next.y - leg.y) / 3 : vh * 0.22, prev ? (leg.y - prev.y) / 3 : vh);
-        keys.push({ read: leg.y - h, s: k ? pts[cornerMid[2 * k - 1]].s : 0 });
-        keys.push({ read: leg.y + h, s: next ? pts[cornerMid[2 * k]].s : total });
+        const end = next ? leg.y + h : Math.min(leg.y + h, lastRead);
+        const start = Math.max(end - 2 * h, prev ? keys[keys.length - 1].read + 1 : -Infinity);
+        keys.push({ read: start, s: k ? pts[cornerMid[2 * k - 1]].s : 0 });
+        keys.push({ read: end, s: next ? pts[cornerMid[2 * k]].s : total });
       });
       return { pts, keys, L: total };
     }

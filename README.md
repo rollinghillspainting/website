@@ -4,14 +4,20 @@ A static website (plain HTML, CSS and a little JavaScript, no build step) ready 
 
 ## Pages
 
-| File | Page |
+`index.html` is the whole site, one scrolling page. Its sections, in order:
+
+| Section | id |
 |---|---|
-| `index.html` | Home: hero, story, services, how it works, recent projects, reviews, service area |
-| `services.html` | Interior, exterior, trim/doors/stairs, accent walls & color, commercial |
-| `our-work.html` | Full photo gallery with Interior/Exterior filter and a photo viewer |
-| `about.html` | Story, values, "local & independent" |
-| `contact.html` | Free-quote form, phone and email, service area |
-| `404.html` | Not-found page (GitHub Pages serves it automatically) |
+| Opening | `#opening` |
+| Our Story | `#our-story` |
+| Services | `#services` |
+| Recent Work (gallery) | `#our-work` |
+| Reviews | `#reviews` |
+| Our Process | `#process` |
+| Service Area | `#service-area` |
+| Call to Action (quote form) | `#contact` (the form is `#quote`) |
+
+`services.html`, `our-work.html`, `about.html` and `contact.html` only redirect to their section, so old links keep working. `404.html` is the not-found page.
 
 Shared files: `assets/css/site.css`, `assets/js/site.js`, `assets/icons/` (favicons, share image, icon sprite), `assets/images/` (web photos), `assets/logos/` (web logos).
 The masters are in `originals/` (the official brand PDF and logos, plus the original photos) and no page loads them.
@@ -36,28 +42,32 @@ All links are relative, so the site works at that address or on a custom domain 
 
 > **Original photos aren't in git.** `originals/photos/` (about 185 MB) is listed in `.gitignore` because the site only needs the web copies. Back the originals up somewhere else, like a cloud drive.
 
-## Before launch: replace placeholders
+## Before launch: fill in the placeholders
 
-Find and replace these across all `.html` files:
+Every placeholder in `index.html` has `class="todo"`, which gives it the orange or dashed look. Search for `todo`, replace the text, and delete that class.
 
-| Placeholder | Where | Replace with |
+**Don't merge into `main` until these are filled in.** GitHub Pages would show them to visitors.
+
+| Placeholder | Section | Needed from the owner |
 |---|---|---|
-| `(555) 010-0123` | every page | Real phone number |
-| `tel:+15550100123` | every page | `tel:+1` followed by the 10 digits |
-| `hello@example.com` | every page | Real email |
-| `License #000000` | footer, every page | License / insurance line, or delete it |
-| `Mon–Fri · 7am–5pm` and the lines after it | footer, every page | Real hours |
-| `[Customer review goes here…]`, `[Customer name]` | `index.html` reviews | Real reviews only |
-| `href="#"` on the Facebook / Instagram buttons | `about.html` | Real profile links |
+| Company slogan | Opening | Final slogan (and the phrase from Marla) |
+| Short intro, six timeline entries, two years | Our Story | Story text |
+| Photo slots | Our Story | Caden with the van, Caden with family, and any optional ones |
+| Eight photo captions | Recent Work | Town, date, what was painted, color, type of paint |
+| Three reviews | Reviews | Real reviews, word for word, with first name and last initial |
+| Google reviews button | Reviews | The link |
+| More towns | Service Area | The rest of the town list, for the list and the map |
 
-Also worth a look: the trust chips under the home headline ("Free written estimates", "On time, every day", "Clean job sites"). Keep only promises the company makes.
+Not on the page until confirmed: business hours, deck painting, a photo of Lancaster County hills.
+
+Also to confirm with the owner: the "Fully Licensed" wording, the "est 2026" on the logo badge, and the service card descriptions.
 
 ## The quote form
 
-GitHub Pages can't receive form submissions, so the form on `contact.html` works in one of two ways:
+GitHub Pages can't receive form submissions, so the form works in one of two ways:
 
-- **Now (no setup):** pressing **Request my free quote** opens the visitor's email app with the request filled in, addressed to the email in `data-email`.
-- **Better:** create a free form at [formspree.io](https://formspree.io) (or a similar service), copy its endpoint URL, and paste it into the form tag:
+- **Now (no setup):** the button opens the visitor's email app with the request filled in, addressed to the email in `data-email`.
+- **Better, once the owner approves a form service:** create a form at [formspree.io](https://formspree.io) that sends to that email, and paste its URL into the form tag:
   ```html
   <form class="form" id="quote-form" data-endpoint="https://formspree.io/f/yourid" …>
   ```
@@ -69,13 +79,11 @@ The form has a hidden honeypot field to cut down on spam bots.
 
 1. Put the original in `originals/photos/` and name it `<interior|exterior|commercial>-<subject>.jpg`.
 2. Run `python tools/web_images.py` from the repo root. It writes `assets/images/<name>.jpg` (1600px) and `assets/images/<name>-sm.jpg` (800px) for any photo that doesn't have them yet. It needs Pillow (`python -m pip install Pillow`).
-3. Copy an existing `<figure>` in `our-work.html`, then change the file names, alt text and caption.
-
-A **before/after slider** is built and ready. In `our-work.html`, find the commented `BEFORE / AFTER` section, point it at a real before photo and after photo, and uncomment it.
+3. Copy an existing `<figure>` in the Recent Work section of `index.html`, then change the file names, alt text and caption.
 
 ## The scrolling van
 
-A drawing of the company van drives through each page as visitors scroll and parks at the quote button. It runs on the five main pages: the button it parks at carries `data-van-park`. To turn the van off on a page, remove that attribute. To turn it off everywhere, remove it from all five pages. The drawing is `assets/images/van.svg`; how it moves is described in `design/van-animation.md`.
+A drawing of the company van drives down the page as visitors scroll and parks below the quote form, which carries `data-van-park`. To turn the van off, remove that attribute. The drawing is `assets/images/van.svg`; how it moves is described in `design/van-animation.md`.
 
 ## Photos left out on purpose
 

@@ -6,7 +6,7 @@ Everything in this file is taken from that PDF and the logo files, except where 
 ## Brand at a glance
 
 - **Name:** Rolling Hills Painting Co. (wordmark reads "Rolling Hills" with "PAINTING CO." beneath it)
-- **Established:** 2026 (shown on the badge logo). This is a new company, so copy should not claim long tenure ("decades of experience" and similar).
+- **Established:** the badge logo says 2026, but the owner calls 2025 the first full year in business. Leave founding years out of the copy until the owner settles it, and don't claim long tenure.
 - **Symbol:** a lone oak on a hilltop with a winding path through rolling hills, set in a sun-like circle.
 - **Feel:** rural, grounded, trustworthy and classic, not slick. The look is warm cream paper, deep forest greens, one bright orange accent, and a traditional serif.
 
@@ -132,10 +132,10 @@ The guide's print hierarchy is Display 100pt · H1 75pt · H2 36pt · Caption 24
 
 Taken from the guide's own layouts:
 
-- **The arch.** The palette page uses tall arch and half-round swatches, and the RH monogram sits in an arch. Use arch-topped frames (`border-radius: 999px 999px 0 0`) for feature photos and service cards. This is the signature shape of the site.
-- **The circle / sun.** The logomark is a circle with a hill cutting across it. Use circles for icons, stats, and badges.
+- **The arch.** The palette page uses tall arch and half-round swatches, and the RH monogram sits in an arch. Use one arch-topped frame (`border-radius: 999px 999px 0 0`), on the opening photo. It is an accent; every other photo is nearly square.
+- **The circle / sun.** The logomark is a circle with a hill cutting across it. Use circles for the sun, the logo badge and the step numbers.
 - **Rolling hill line.** **[web addition]** Use a soft wavy SVG divider in green tones between sections, matching the hills in the mark.
-- **Corners:** the guide's panels use small radii. Use `8px` on cards and buttons, and `999px` only for arches and pills.
+- **Corners:** nearly square, `3px`, on cards, buttons, photos, form fields and tags. (Changed 2026-12-07 at the owner's request for a more angular look.)
 - **Paper feel:** cream backgrounds, flat color, no gradients and no glossy shadows. If a shadow is needed, keep it soft, low, and green-tinted (`0 8px 24px rgb(36 80 39 / .12)`).
 
 ---
@@ -164,7 +164,7 @@ Taken from the guide's own layouts:
   --fs-body: 1.1875rem;
   --fs-small: 1rem;
 
-  --radius: 8px;
+  --radius: 3px;
   --radius-arch: 999px 999px 0 0;
   --shadow: 0 8px 24px rgb(36 80 39 / .12);
   --measure: 38rem;
@@ -289,7 +289,6 @@ Original project photos are in `originals/photos/` (gitignored). Web copies are 
 
 ## Not defined by the brand guide (decide before launch)
 
-- Voice and tone, tagline, service list, service area
-- Phone, email, address, hours, license/insurance numbers
+- Tagline, full town list, hours
 - Icon style (suggestion: simple line icons in `--rh-green`, 2px stroke, rounded caps)
 - Dark mode (suggestion: none. The cream/forest system already provides both light and dark surfaces)
