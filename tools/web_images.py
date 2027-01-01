@@ -2,7 +2,7 @@
 
 For every photo in originals/photos/ that doesn't have web copies yet, this writes:
   assets/images/<name>.jpg      1600px on the long edge  (lightbox, large screens)
-  assets/images/<name>-sm.jpg   800px on the long edge   (grids, phones)
+  assets/images/<name>-sm.jpg   960px on the long edge   (grids, phones)
 
 Run from the repo root:   python tools/web_images.py
 Needs Pillow:             python -m pip install Pillow
@@ -12,7 +12,7 @@ from PIL import Image, ImageOps
 
 ORIGINALS = Path("originals/photos")
 WEB = Path("assets/images")
-SIZES = {"": 1600, "-sm": 800}  # file suffix -> longest edge in pixels
+SIZES = {"": 1600, "-sm": 960}  # file suffix -> longest edge in pixels
 
 made = 0
 for original in sorted(ORIGINALS.glob("*.jpg")):

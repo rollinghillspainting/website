@@ -1,0 +1,5 @@
+# For search engines: read the whole site, except these files that aren't part of it.
+User-agent: *
+Disallow: /originals/
+Disallow: /tools/
+Disallow: /design/

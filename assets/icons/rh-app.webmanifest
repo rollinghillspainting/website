@@ -1,0 +1,14 @@
+{
+  "name": "Rolling Hills Painting Co.",
+  "short_name": "Rolling Hills",
+  "description": "Interior painting in Lancaster County, PA",
+  "start_url": "../../",
+  "scope": "../../",
+  "display": "standalone",
+  "background_color": "#fefdeb",
+  "theme_color": "#245027",
+  "icons": [
+    { "src": "rh-app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "rh-app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

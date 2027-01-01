@@ -1,487 +1,413 @@
-/* Rolling Hills Painting Co. — site behavior (no dependencies) */
-(() => {
-  'use strict';
-  const $ = (s, el = document) => el.querySelector(s);
-  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+// ---------- Web address ----------
+// Keeps the address short: no "#services" after a jump and, online, no ".html" (on your own computer the pages need it)
+function tidyAddress() {
+  let address = location.pathname + location.search;
+  if (location.hostname === 'rollinghillspainting.com') address = address.replace(/(index)?\.html/, '');
+  history.replaceState(null, '', address);
+}
+addEventListener('hashchange', tidyAddress);   // after a click on a menu link
+addEventListener('load', tidyAddress);         // not sooner: the page first has to jump to its section
 
-  /* ---------- Mobile menu ---------- */
-  const menuBtn = $('#menu-btn'), mobileNav = $('#mobile-nav');
-  if (menuBtn && mobileNav) {
-    const setOpen = open => {
-      menuBtn.setAttribute('aria-expanded', String(open));
-      mobileNav.classList.toggle('open', open);
-      $('use', menuBtn).setAttribute('href', `${menuBtn.dataset.sprite}#${open ? 'i-close' : 'i-menu'}`);
-      $('span', menuBtn).textContent = open ? 'Close' : 'Menu';
-    };
-    menuBtn.addEventListener('click', () => setOpen(menuBtn.getAttribute('aria-expanded') !== 'true'));
-    mobileNav.addEventListener('click', e => { if (e.target.closest('a')) setOpen(false); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && mobileNav.classList.contains('open')) { setOpen(false); menuBtn.focus(); } });
-    matchMedia('(min-width: 961px)').addEventListener('change', e => { if (e.matches) setOpen(false); });
+// ---------- Menu (small screens) ----------
+const menu = document.querySelector('#menu');
+const menuButton = document.querySelector('.menu-button');
+
+function setMenu(open) {
+  menu.classList.toggle('open', open);
+  menuButton.setAttribute('aria-expanded', open);   // screen readers announce this
+}
+
+menuButton.addEventListener('click', () => setMenu(!menu.classList.contains('open')));
+
+// the links only scroll this page, so the menu would stay open on top of it
+menu.addEventListener('click', event => {
+  if (event.target.closest('a')) setMenu(false);
+});
+
+// the Tab key can move on into the page, where the open menu would cover things
+document.querySelector('main').addEventListener('focusin', () => setMenu(false));
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && menu.classList.contains('open')) {
+    setMenu(false);
+    menuButton.focus();   // otherwise the focus is lost with the hidden link
+  }
+});
+
+// past 1199px the links are always in the bar. Close the menu, so it isn't open when the window shrinks again
+matchMedia('(min-width: 1200px)').addEventListener('change', () => setMenu(false));
+
+// marks the menu link of the section that is at the middle of the screen
+const middleOfScreen = new IntersectionObserver(entries => entries.forEach(entry => {
+  const link = menu.querySelector(`a[href="#${entry.target.id}"]`);
+  if (entry.isIntersecting) link.setAttribute('aria-current', 'true');   // screen readers announce this too
+  else link.removeAttribute('aria-current');
+}), { rootMargin: '-50% 0px' });
+document.querySelectorAll('#our-story, #services, #our-work, #contact').forEach(section => middleOfScreen.observe(section));
+
+// ---------- Swiping (photo viewer) ----------
+// While a finger moves sideways, --drag holds how far, and site.css moves the photo along with it.
+// At the end onSwipe gets 1 (to the next one) or -1 (to the one before). A mouse has the buttons for that.
+function addSwipe(element, onSwipe) {
+  let startX = null;
+
+  function finish(event) {
+    if (startX === null) return;
+    const moved = event.clientX - startX;
+    startX = null;
+    element.classList.remove('dragging');
+    element.style.removeProperty('--drag');
+    if (event.type === 'pointerup' && Math.abs(moved) > 40) onSwipe(moved < 0 ? 1 : -1);
   }
 
-  /* ---------- Footer year ---------- */
-  $$('[data-year]').forEach(el => { el.textContent = new Date().getFullYear(); });
+  element.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'touch') return;
+    if (event.isPrimary) startX = event.clientX;
+    else finish(event);   // a second finger means zooming, so let go of the photo
+  });
+  element.addEventListener('pointermove', event => {
+    if (startX === null) return;
+    element.classList.add('dragging');
+    element.style.setProperty('--drag', `${event.clientX - startX}px`);
+  });
+  element.addEventListener('pointerup', finish);
+  element.addEventListener('pointercancel', finish);   // the browser took over, to scroll the page
+}
 
-  /* ---------- Highlight the menu link for the section on screen ---------- */
-  const navLinks = $$('.site-nav a, .mobile-nav a:not(.btn)');
-  // The margins shrink the watched area to a thin line near the middle of the screen, so only one section crosses it.
-  const spy = new IntersectionObserver(entries => entries.forEach(entry => {
-    navLinks.forEach(link => {
-      if (link.hash !== '#' + entry.target.id) return;
-      if (entry.isIntersecting) link.setAttribute('aria-current', 'true'); else link.removeAttribute('aria-current');
+// ---------- Photo viewer ----------
+// A click on a Recent Work photo opens it large. Without JavaScript the link opens the photo file.
+const photoLinks = [...document.querySelectorAll('.gallery a')];
+const viewer = document.querySelector('.viewer');
+const viewerFigure = viewer.querySelector('figure');
+let currentPhoto = 0;
+
+function showPhoto(number) {
+  // adding the length first turns -1 into the last photo, and the remainder (%) turns 8 back into the first
+  currentPhoto = (number + photoLinks.length) % photoLinks.length;
+  const photo = largePhoto(currentPhoto);
+  const caption = photoLinks[currentPhoto].querySelector('figcaption').cloneNode(true);
+  viewerFigure.replaceChildren(photo, caption);
+  // decode() waits until the photo is ready to be drawn, so it fades in whole. If it can't load, the alt text shows
+  photo.decode().catch(() => {}).then(() => photo.classList.add('loaded'));
+  largePhoto((currentPhoto + 1) % photoLinks.length);   // the browser already fetches the next one
+}
+
+function largePhoto(number) {
+  const photo = photoLinks[number].querySelector('img').cloneNode();   // the copy keeps the alt text
+  photo.loading = 'eager';
+  photo.sizes = '100vw';   // the tile only needed the small file, this asks for a large one
+  return photo;
+}
+
+photoLinks.forEach((link, number) => link.addEventListener('click', event => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey) return;   // leave "open in a new tab" alone
+  event.preventDefault();
+  if (event.detail > 1) return;   // the second click of a double-click on Close lands here and would open it again
+  showPhoto(number);
+  link.focus({ preventScroll: true });   // closing gives focus back to this link, but Safari doesn't focus a clicked link by itself
+  viewer.showModal();
+}));
+
+document.querySelector('#previous-photo').addEventListener('click', () => showPhoto(currentPhoto - 1));
+document.querySelector('#next-photo').addEventListener('click', () => showPhoto(currentPhoto + 1));
+document.querySelector('#close-photo').addEventListener('click', () => viewer.close());
+
+// the viewer fills the screen, so everything around the photo, caption and buttons counts as the backdrop
+viewer.addEventListener('click', event => {
+  // detail is 2 for the second click of a double-click. The first one just opened the viewer, so that one must not close it
+  if (event.detail < 2 && !event.target.closest('img, figcaption, button')) viewer.close();
+});
+addSwipe(viewerFigure, step => showPhoto(currentPhoto + step));
+// Escape needs no code, a dialog closes on it by itself
+document.addEventListener('keydown', event => {
+  if (!viewer.open) return;
+  if (event.key === 'ArrowLeft') showPhoto(currentPhoto - 1);
+  if (event.key === 'ArrowRight') showPhoto(currentPhoto + 1);
+});
+
+// ---------- Reviews ----------
+const cards = document.querySelector('.cards');
+const reviews = [...cards.querySelectorAll('.review')];
+const dashes = [...document.querySelectorAll('.dashes button')];
+const spokenReview = document.querySelector('.carousel .spoken');
+const count = reviews.length;
+let turn = 0;   // how many cards the carousel has turned. It can be 1.5 during a drag, below 0, or past the last card
+let currentReview = 0;   // the one in the middle
+
+// site.css works out every card's place from --turn
+cards.style.setProperty('--count', count);
+reviews.forEach((review, number) => review.style.setProperty('--number', number));
+
+function turnTo(newTurn) {
+  turn = newTurn;
+  cards.style.setProperty('--turn', turn);
+  const middle = (Math.round(turn) % count + count) % count;   // the same trick as in the photo viewer: after the last comes the first
+  if (middle !== currentReview) spokenReview.textContent = dashes[middle].getAttribute('aria-label');   // a screen reader says whose review it is now
+  currentReview = middle;
+  reviews.forEach((review, number) => review.classList.toggle('middle', number === middle));
+  dashes.forEach((dash, number) => dash.setAttribute('aria-current', number === middle));
+  document.querySelector('.dashes').style.setProperty('--current', middle);   // the gold dash slides there
+}
+
+// turns to one review, the short way round
+function showReview(number) {
+  let steps = number - currentReview;
+  if (steps > count / 2) steps -= count;
+  if (steps < -count / 2) steps += count;
+  turnTo(Math.round(turn) + steps);
+}
+
+document.querySelector('#previous-review').addEventListener('click', () => turnTo(Math.round(turn) - 1));
+document.querySelector('#next-review').addEventListener('click', () => turnTo(Math.round(turn) + 1));
+dashes.forEach((dash, number) => dash.addEventListener('click', () => showReview(number)));
+reviews.forEach((review, number) => {
+  review.addEventListener('click', () => showReview(number));
+  // The Tab key can reach Read More on a card that is out of view. A mouse click gives focus too, but the card must not
+  // slide away while the button is still pressed, and :focus-visible is only true for the keyboard
+  review.addEventListener('focusin', event => { if (event.target.matches(':focus-visible')) showReview(number); });
+});
+turnTo(0);
+
+// Spinning the carousel by hand, with the mouse or a finger
+let press = null;      // where and when the press began
+let dragged = false;   // whether it became a drag, or is just a click
+
+cards.addEventListener('pointerdown', event => {
+  if (!event.isPrimary) return letGo(event);   // a second finger means zooming
+  if (event.button !== 0) return;   // only the left mouse button
+  press = { x: event.clientX };
+  dragged = false;
+});
+
+// on the window, because the mouse can leave the cards during a drag
+addEventListener('pointermove', event => {
+  if (!press) return;
+  if (event.buttons === 0) return letGo(event);   // the button was let go outside the browser
+  if (!dragged) {
+    if (Math.abs(event.clientX - press.x) < 6) return;   // a hand is never perfectly still during a click
+    dragged = true;
+    press.goal = turn;   // where it goes back to if the browser takes over
+    press.turn = Number(getComputedStyle(cards).getPropertyValue('--turn'));   // it may still be turning, so this is where it is right now
+    press.before = press.last = { turn: press.turn, time: event.timeStamp };
+    cards.classList.add('dragging');
+  }
+  turnTo(press.turn - (event.clientX - press.x) / (reviews[0].offsetWidth + 16));   // 16 is the gap between two cards
+  if (event.timeStamp - press.last.time > 50) {   // a note of where it was a moment ago, to know the speed
+    press.before = press.last;
+    press.last = { turn, time: event.timeStamp };
+  }
+});
+
+function letGo(event) {
+  if (press && dragged) {
+    const speed = (turn - press.before.turn) / (event.timeStamp - press.before.time || 1);   // in cards per millisecond
+    const extra = Math.max(-3, Math.min(3, speed * 250));   // a quick flick turns it further than the hand went, 3 cards at most
+    let goal = Math.round(turn + extra);
+    const moved = event.clientX - press.x;
+    if (goal === press.goal && Math.abs(moved) > 40) goal -= Math.sign(moved);   // a short drag is enough for the next card
+    if (event.type !== 'pointerup') goal = press.goal;   // the browser took over, to scroll or zoom the page
+    cards.classList.remove('dragging');
+    turnTo(goal);
+  }
+  press = null;
+}
+addEventListener('pointerup', letGo);
+addEventListener('pointercancel', letGo);
+// The browser counts a drag as a click too. This stops it before it reaches a card. (detail is 0 for the keyboard, which never drags)
+cards.addEventListener('click', event => { if (dragged && event.detail) event.stopPropagation(); }, true);
+
+// Erin's review is too long for its card, so Read More opens all of it
+const fullReview = document.querySelector('.full-review');
+document.querySelector('.read-more').addEventListener('click', () => {
+  getSelection().removeAllRanges();   // text selected earlier would stop a click outside from closing the window
+  fullReview.showModal();
+  fullReview.querySelector('div').focus();
+  fullReview.scrollTop = 0;   // it would open where the last reader stopped
+});
+fullReview.querySelector('button').addEventListener('click', () => fullReview.close());
+fullReview.addEventListener('click', event => {
+  // The words fill the window, so a click on the dialog itself was outside it. Two of those must not close it:
+  // the second click of a double-click on Read More (detail is 2), and letting go of the mouse after selecting text
+  if (event.target === fullReview && event.detail < 2 && getSelection().isCollapsed) fullReview.close();
+});
+// on a phone this link can lie right behind Close, where a double-tap would open it
+document.querySelector('#reviews > .button').addEventListener('click', event => { if (event.detail > 1) event.preventDefault(); });
+
+// ---------- Arriving ----------
+// Titles, photos and the process steps stay hidden until the visitor reaches them, then come in one after another.
+// Only things below the screen wait, so the top of the page never does. With "less motion" nothing waits
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const arrivals = new IntersectionObserver(entries => {
+    entries.filter(entry => entry.isIntersecting).forEach((entry, order) => {
+      entry.target.style.setProperty('--order', order);
+      entry.target.classList.replace('waiting', 'arrive');
+      arrivals.unobserve(entry.target);   // once is enough
     });
-  }), { rootMargin: '-45% 0px -54% 0px' });
-  $$('main > section').forEach(section => spy.observe(section));
+  }, { rootMargin: '0px 0px -12%' });   // a little way up the screen, so it gets seen
 
-  /* ---------- Lightbox ---------- */
-  const lb = $('#lightbox');
-  if (lb && typeof lb.showModal === 'function') {
-    const img = $('img', lb), cap = $('.lb-cap', lb);
-    let items = [], idx = 0;
-    const show = i => {
-      idx = (i + items.length) % items.length;
-      const fig = items[idx], thumb = $('img', fig);
-      img.src = fig.dataset.full; img.alt = thumb.alt;
-      cap.textContent = $$('figcaption > *', fig).map(line => line.textContent).join(' · ');
-    };
-    $$('.gallery[data-lightbox]').forEach(g => g.addEventListener('click', e => {
-      const btn = e.target.closest('button'); if (!btn) return;
-      items = $$('figure', g);
-      show(items.indexOf(btn.closest('figure')));
-      lb.showModal();
-    }));
-    $('[data-lb=prev]', lb).addEventListener('click', () => show(idx - 1));
-    $('[data-lb=next]', lb).addEventListener('click', () => show(idx + 1));
-    $('[data-lb=close]', lb).addEventListener('click', () => lb.close());
-    lb.addEventListener('click', e => { if (e.target === lb) lb.close(); });
-    lb.addEventListener('keydown', e => {
-      if (e.key === 'ArrowLeft') show(idx - 1);
-      if (e.key === 'ArrowRight') show(idx + 1);
+  [...document.querySelectorAll('h2, .story-photo, .interior img, .services li, .gallery a, .steps li, .map')]
+    .filter(item => item.getBoundingClientRect().top > innerHeight)
+    .forEach(item => {
+      item.classList.add('waiting');
+      arrivals.observe(item);
     });
+}
+
+// ---------- Map ----------
+// Pointing at a town, on the map or in the list, marks it in both places.
+// The numbers are each town's x and y on the map. The comment in the map's code says how to work them out.
+const towns = {
+  'Akron': [722, 347], 'Annville': [396, 103], 'Avon': [534, 89], 'Bainbridge': [238, 442],
+  'Brickerville': [633, 251], 'Brownstown': [706, 390], 'Campbelltown': [315, 182], 'Clay': [684, 261],
+  'Cleona': [429, 94], 'Columbia': [400, 521], 'Conestoga': [580, 652], 'Cornwall': [500, 203],
+  'East Petersburg': [567, 423], 'East Prospect': [381, 608], 'Elizabethtown': [294, 354],
+  'Falmouth': [187, 386], 'Goldsboro': [133, 350], 'Hallam': [293, 564], 'Hershey': [243, 168],
+  'Hopeland': [659, 248], 'Hummelstown': [176, 197], 'Lancaster': [614, 513], 'Landisville': [506, 442],
+  'Lebanon': [487, 91], 'Leola': [738, 438], 'Lititz': [611, 348], 'Manchester': [169, 482],
+  'Manheim': [517, 339], 'Marietta': [349, 488], 'Maytown': [316, 462], 'Middletown': [156, 288],
+  'Millersville': [563, 560], 'Mount Gretna': [435, 224], 'Mount Joy': [401, 414], 'Mount Wolf': [184, 482],
+  'Mountville': [480, 508], 'Palmdale': [272, 154], 'Palmyra': [304, 136], 'Penryn': [544, 294],
+  'Quentin': [473, 172], 'Rheems': [329, 392], 'Rohrerstown': [555, 495], 'Rothsville': [675, 354],
+  'Royalton': [164, 308], 'Salunga': [481, 438], 'Schaefferstown': [625, 153], 'Union Deposit': [211, 157],
+  'Washington Boro': [438, 559], 'Willow Street': [649, 595], 'Witmer': [715, 497], 'Wrightsville': [371, 534],
+  'York Haven': [174, 413], 'Yorkana': [313, 601],
+};
+const map = document.querySelector('.map > svg');
+const marker = map.querySelector('.marker');
+const markerName = marker.querySelector('text');
+const nameBox = marker.querySelector('.name-box');
+const townList = document.querySelector('.towns');
+
+// every name in the list gets its own <span>, so one name can light up
+townList.querySelectorAll('h3 + p').forEach(names => {
+  names.innerHTML = names.textContent.split(', ').map(town => `<span>${town}</span>`).join(', ');
+});
+
+function markTown(town) {
+  const names = [...map.querySelectorAll('.served text')];
+  [...names, ...townList.querySelectorAll('span')].forEach(name => name.classList.toggle('on', name.textContent === town));
+  const spot = towns[town];
+  if (!spot) {
+    marker.classList.remove('on');
+    nameBox.remove();
+    return;
   }
+  marker.style.translate = `${spot[0]}px ${spot[1]}px`;
+  marker.getBoundingClientRect();   // makes the browser move it now. Otherwise it would slide in from the last town
+  marker.classList.add('on');
 
-  /* ---------- Quote form ----------
-     GitHub Pages can't receive form posts. Two ways this form delivers:
-     1. data-endpoint="https://formspree.io/f/XXXX" (or any service that accepts
-        a POST with FormData and answers JSON) → sent in the background.
-     2. No endpoint → opens the visitor's email app with the request filled in,
-        addressed to data-email. */
-  const form = $('#quote-form');
-  if (form) {
-    const status = $('#q-status');
-    const setErr = (id, msg) => {
-      const input = document.getElementById(id), field = input.closest('.field');
-      document.getElementById(id + '-err').textContent = msg;
-      if (msg) { field.setAttribute('data-invalid', ''); input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', id + '-err'); }
-      else { field.removeAttribute('data-invalid'); input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby'); }
-      return !msg;
-    };
-    const val = id => document.getElementById(id).value.trim();
-    const say = (msg, isError) => { status.textContent = msg; status.classList.toggle('is-error', !!isError); };
+  // small towns aren't named on the map (on a phone even fewer are), so the marker shows their name itself
+  const drawn = names.find(name => name.textContent === town && name.getClientRects().length);
+  markerName.textContent = drawn ? '' : town;
+  const name = drawn ?? markerName;
+  const size = name.getBBox();
+  nameBox.setAttribute('x', size.x - 7);
+  nameBox.setAttribute('y', size.y + size.height * .1);   // a little lower than the letters' own space, to stay off other names
+  nameBox.setAttribute('width', size.width + 14);
+  nameBox.setAttribute('height', size.height * .8);
+  nameBox.classList.toggle('city', name.classList.contains('city'));   // on phones Lancaster's name is moved, so the box goes along
+  name.before(nameBox);   // right behind the name
+}
 
-    form.addEventListener('submit', async e => {
-      e.preventDefault();
-      if (val('q-company')) return; // honeypot: bots fill hidden fields
-      const name = val('q-name'), phoneDigits = val('q-phone').replace(/\D/g, '');
-      const ok = [
-        setErr('q-name', name ? '' : 'Add your name so we know who to ask for.'),
-        setErr('q-phone', phoneDigits.length >= 10 ? '' : 'Enter a 10-digit phone number so we can call you back.'),
-        setErr('q-town', val('q-town') ? '' : 'Add your town.'),
-        setErr('q-project', val('q-project') ? '' : 'Tell us what room or project you have in mind.'),
-      ].every(Boolean);
-      if (!ok) { say(''); $('[aria-invalid=true]', form).focus(); return; }
+// the town whose name is under the pointer, or else the nearest one within 22 pixels
+function townAt(event) {
+  if (towns[event.target.textContent]) return event.target.textContent;
+  const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(map.getScreenCTM().inverse());   // from screen to map
+  let nearest;
+  let closest = 22 * 900 / map.clientWidth;   // the map is 900 wide in its own numbers
+  for (const town in towns) {
+    const distance = Math.hypot(point.x - towns[town][0], point.y - towns[town][1]);
+    if (distance < closest) { nearest = town; closest = distance; }
+  }
+  return nearest;
+}
 
-      const endpoint = (form.dataset.endpoint || '').trim();
-      const data = new FormData(form), btn = $('button[type=submit]', form);
+map.addEventListener('pointermove', event => { if (event.pointerType === 'mouse') markTown(townAt(event)); });
+map.addEventListener('click', event => markTown(townAt(event)));   // a tap on a touch screen
+map.addEventListener('pointerleave', () => markTown());
+townList.addEventListener('pointerover', event => { if (event.pointerType === 'mouse') markTown(event.target.textContent); });
+townList.addEventListener('pointerleave', () => markTown());
+townList.addEventListener('click', event => {
+  if (!towns[event.target.textContent]) return;
+  markTown(event.target.textContent);
+  if (innerWidth < 1200) map.scrollIntoView({ block: 'nearest' });   // there the map is above the list, maybe off the screen
+});
 
-      if (endpoint) {
-        btn.disabled = true; say('Sending…');
-        try {
-          const res = await fetch(endpoint, { method: 'POST', body: data, headers: { Accept: 'application/json' } });
-          if (!res.ok) throw new Error(res.status);
-          form.hidden = true;
-          const thanks = $('#q-thanks');
-          thanks.hidden = false; thanks.focus(); // moving focus makes screen readers announce it
-        } catch {
-          say('That didn’t go through. Please try again, or call us instead.', true);
-        } finally { btn.disabled = false; }
-        return;
-      }
+// ---------- Quote form ----------
+// With a data-endpoint the request is sent in the background. Without one the visitor's email app opens.
+const quoteForm = document.querySelector('#quote form');
+const quoteFields = quoteForm.querySelectorAll('[required]');
+const quoteStatus = document.querySelector('#quote .status');
+const quoteButton = quoteForm.querySelector('button');
+const callLink = '<a href="tel:+17172980275">(717) 298-0275</a>';
 
-      const body = [`Name: ${name}`, `Phone: ${val('q-phone')}`, `Town: ${val('q-town')}`, '', val('q-project')].join('\n');
-      const href = `mailto:${form.dataset.email}?subject=${encodeURIComponent('Quote request from ' + name)}&body=${encodeURIComponent(body)}`;
-      say('Your email app should open with your request filled in. Press send there to finish, or call us if it doesn’t open.');
-      window.location.href = href;
+// Shows or clears the message under one field. Answers true when the field is fine.
+function checkField(field) {
+  const digits = field.value.replace(/\D/g, '').replace(/^1/, '');   // \D is anything that isn't a digit. A 1 in front is the country code
+  const fine = field.type === 'tel' ? digits.length >= 10 : field.value.trim() !== '';
+  field.setAttribute('aria-invalid', !fine);
+  document.getElementById(field.id + '-error').textContent = fine ? '' : field.dataset.message;
+  return fine;
+}
+
+async function sendRequest() {
+  quoteButton.disabled = true;   // so a second click can't send it twice
+  quoteStatus.textContent = 'Sending…';
+  try {
+    const response = await fetch(quoteForm.dataset.endpoint, {
+      method: 'POST',
+      body: new FormData(quoteForm),
+      headers: { Accept: 'application/json' },   // form services answer with their own web page unless asked for JSON
     });
+    if (!response.ok) throw new Error(response.status);
+    quoteForm.hidden = true;
+    quoteStatus.textContent = 'Thank you! Your request is in, and we’ll get back to you.';
+    quoteStatus.focus();   // the button is gone, so keyboard users would lose their place
+  } catch {
+    quoteButton.disabled = false;
+    quoteButton.focus();
+    quoteStatus.innerHTML = `That didn’t go through. Please try again, or call us at ${callLink}.`;
+    quoteStatus.scrollIntoView({ block: 'nearest' });   // only scrolls if the message is off the screen
   }
+}
 
-  /* ---------- Scrolling van ----------
-     A drawing of the company van drives through the gaps between sections as the
-     visitor scrolls, and parks below the quote form (marked data-van-park).
-     The full design is in design/van-animation.md. */
-  const vanPark = $('[data-van-park]');
-  if (vanPark) {
-    fetch('assets/images/van.svg')
-      .then(r => (r.ok ? r.text() : Promise.reject(r.status)))
-      .then(svg => { document.body.insertAdjacentHTML('afterbegin', svg); startVan(vanPark); })
-      .catch(() => {}); // no drawing means no van; the rest of the page is unaffected
-  }
+function openEmail() {
+  const answers = Object.fromEntries(new FormData(quoteForm));
+  const subject = `Quote request from ${answers.name}`;
+  const body = `Name: ${answers.name}\r\nPhone: ${answers.phone}\r\nTown: ${answers.town}\r\n\r\n${answers.project.replace(/\n/g, '\r\n')}`;   // email needs \r\n for a new line
+  quoteStatus.innerHTML = `Your email app should open with your request filled in. Press send there to finish, or call us at ${callLink} if nothing opened.`;
+  quoteStatus.scrollIntoView({ block: 'nearest' });
+  quoteButton.disabled = true;   // so a double-click can't open two emails
+  setTimeout(() => quoteButton.disabled = false, 1000);
+  location.href = `mailto:${quoteForm.dataset.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
 
-  function startVan(park) {
-    // The drawing: every view shares this box and puts the ground at y = 738 of 750.
-    const ART_W = 1672, ART_H = 750, GROUND = 738;
-    const FRONT_W = 0.46;        // the front view is about this fraction of the side view's length
-    const WHEEL_R = 120 / ART_W; // wheel radius as a fraction of the van's length
-    const READ = 0.6;            // the van stays near this line on screen (0 = top, 1 = bottom)
-    const FOLLOW = 0.07;         // seconds the van takes to settle onto its scroll position (smooths jerky scroll steps)
-    const TURN_TIME = 0.45;      // seconds to swing around
-    const TURNS = { // the views a turn steps through, from one facing to the opposite one
-      'right>left': ['right', 'down-right', 'down', 'down-left', 'left'],
-      'down>up': ['down', 'down-right', 'right', 'up-right', 'up'],
-    };
-    // What counts as content the van must drive around (decoration like the hills doesn't).
-    const CONTENT = 'img, video, iframe, svg, p, h1, h2, h3, h4, li, blockquote, figcaption, dt, dd, label, input, select, textarea, button, .btn, table, .stars';
-    // Photo frames: the road may run along a row of these, weaving over one and under the next.
-    const VAN_PHOTOS = '.ph';
+quoteForm.addEventListener('submit', event => {
+  event.preventDefault();
+  if (quoteForm.elements.company.value) return;   // only a bot fills in the hidden field
+  const missing = [...quoteFields].filter(field => !checkField(field));
+  quoteStatus.textContent = '';
+  if (missing.length) missing[0].focus();
+  else if (quoteForm.dataset.endpoint) sendRequest();
+  else openEmail();
+});
 
-    const layer = document.createElement('div');
-    layer.className = 'van-layer';
-    layer.setAttribute('aria-hidden', 'true');
-    layer.innerHTML = '<div class="van"><svg class="van-art" viewBox="0 0 1672 750" focusable="false">' +
-      '<use href="#van-right" width="1672" height="750"/></svg></div>';
-    document.body.append(layer);
-    const vanEl = $('.van', layer), art = $('.van-art', layer), use = $('use', art);
-    const menu = $('#mobile-nav'), viewer = $('#lightbox');
-    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// once a message is showing, clear it as soon as the field is filled in
+quoteFields.forEach(field => field.addEventListener('input', () => {
+  if (field.getAttribute('aria-invalid') === 'true') checkField(field);
+}));
 
-    let route = null, W = 120, H = 54;
-    // s = how far along the route the van is, v = its speed along the route (px/s),
-    // facing = +1 along the route or -1 turned around.
-    let s = 0, v = 0, facing = 1, view = 'right', turn = null, backedUp = 0;
-    let dip = 0, dipV = 0, bounce = 0, bounceV = 0, spin = 0, tilt = 0, prevFwd = 0;
-    let moving = false, parked = false, lampT = -1, lastTime = 0;
+// a service photo or button that leads here starts the answer with its name
+const project = quoteForm.elements.project;
+const serviceLinks = document.querySelectorAll('[data-service]');
+const serviceNames = [...serviceLinks].map(link => `${link.dataset.service}: `);
+serviceLinks.forEach((link, number) => link.addEventListener('click', () => {
+  if (project.value && !serviceNames.includes(project.value)) return;   // never replace what the visitor typed
+  project.value = serviceNames[number];
+  checkField(project);   // clears its message, if there was one
+  project.classList.add('filled');
+}));
+project.addEventListener('animationend', () => project.classList.remove('filled'));
 
-    function pageBox(el) {
-      const r = el.getBoundingClientRect();
-      return { top: r.top + scrollY, bottom: r.bottom + scrollY, left: r.left + scrollX, right: r.right + scrollX };
-    }
-
-    // Points along the top edge of a hill drawing, between x0 and x1, in page coordinates.
-    function crest(path, x0, x1) {
-      const m = path.getScreenCTM(), len = path.getTotalLength(), edge = [];
-      for (let i = 0; i <= 300; i++) {
-        const p = path.getPointAtLength(len * i / 300);
-        if (edge.length && p.x <= edge[edge.length - 1].x) break; // the top edge ends where the outline turns back
-        edge.push(p);
-      }
-      const top = edge.map(p => { const q = new DOMPoint(p.x, p.y).matrixTransform(m); return { x: q.x + scrollX, y: q.y + scrollY }; });
-      const yAt = x => {
-        if (x <= top[0].x) return top[0].y;
-        for (let i = 1; i < top.length; i++) {
-          if (x <= top[i].x) { const a = top[i - 1], b = top[i]; return a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x); }
-        }
-        return top[top.length - 1].y;
-      };
-      const n = Math.max(2, Math.ceil(Math.abs(x1 - x0) / 24));
-      return Array.from({ length: n + 1 }, (_, i) => { const x = x0 + (x1 - x0) * i / n; return { x, y: yAt(x) }; });
-    }
-
-    /* The route: a road that zig-zags down the page. It runs straight across in the clear bands
-       between content and behind rows of photos, drops straight down the side margins, and
-       turns from one to the other in big curves at the page edges.
-       Returns the points (page px; s = distance along the route) and the keys
-       that say which scroll position belongs to which point. */
-    function buildRoute() {
-      const vw = document.documentElement.clientWidth, vh = innerHeight;
-      W = art.getBoundingClientRect().width;
-      H = W * ART_H / ART_W;
-      const front = FRONT_W * W;
-      // Cards and panels count too: anything inside a section with a background, border or shadow.
-      const drawn = el => {
-        const c = getComputedStyle(el);
-        return !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(c.backgroundColor) || c.backgroundImage !== 'none' ||
-          parseFloat(c.borderTopWidth) > 0 || parseFloat(c.borderBottomWidth) > 0 || c.boxShadow !== 'none';
-      };
-      // Content the van must keep clear of. Photo frames (and what's inside them) are marked as
-      // photos: the van may drive over or under those, so they don't block the road.
-      const boxes = $$('main section *')
-        .filter(el => !el.closest('.hills-banner, .sun') && (!el.checkVisibility || el.checkVisibility())) // checkVisibility: skip the closed story timeline
-        .filter(el => el.matches(CONTENT) || drawn(el))
-        .map(el => Object.assign(pageBox(el), { cover: !!el.closest(VAN_PHOTOS) }))
-        .filter(b => b.right - b.left > 1 && b.bottom - b.top > 1);
-      const solid = boxes.filter(b => !b.cover);
-      // Would the van, at point p heading along d, touch content that isn't a photo?
-      const hits = (p, d) => {
-        const a = Math.abs(Math.atan2(d.y, d.x) * 180 / Math.PI), fromSide = Math.min(a, 180 - a);
-        const half = (fromSide < 25 ? W : fromSide > 65 ? front : 0.75 * W) / 2;
-        return solid.some(b => b.left < p.x + half + 4 && b.right > p.x - half - 4 && b.top < p.y + 4 && b.bottom > p.y - H - 4);
-      };
-      // Page height covered by a list of boxes, as merged [top, bottom] spans; and the gaps between them.
-      const merge = list => {
-        const out = [];
-        list.map(b => [b.top, b.bottom]).sort((a, b) => a[0] - b[0])
-          .forEach(([t, b]) => { const m = out[out.length - 1]; if (m && t <= m[1]) m[1] = Math.max(m[1], b); else out.push([t, b]); });
-        return out;
-      };
-      const gapsOf = spans => spans.slice(1).map((sp, i) => ({ a: spans[i][1], b: sp[0] }));
-
-      // Where a straight crossing can run: (1) clear bands with no content across the whole page,
-      // and (2) rows of photos with nothing else beside them, where the van weaves over and under them.
-      const lines = [];
-      const lineY = band => Math.min(band.b - 6, Math.max(band.a + H + 6, (band.a + band.b) / 2 + H / 2));
-      const all = merge(boxes);
-      gapsOf(all).forEach(band => { if (band.b - band.a >= H + 12) lines.push({ y: lineY(band), band }); });
-      gapsOf(merge(solid)).forEach(open => {
-        merge(boxes.filter(b => b.cover && b.top >= open.a - 1 && b.bottom <= open.b + 1)).forEach(([t, b]) => {
-          if (b - t >= H + 24) lines.push({ y: b - 14, band: { a: t, b }, photos: true }); // wheels near the photos' bottom edge
-        });
-      });
-      lines.sort((p, q) => p.y - q.y);
-
-      // The side margins, where the road turns. Phones have no room, so it turns just off-screen.
-      const wrapEl = $('main .wrap'), cs = getComputedStyle(wrapEl), wrap = pageBox(wrapEl);
-      const edgeL = wrap.left + parseFloat(cs.paddingLeft), edgeR = wrap.right - parseFloat(cs.paddingRight);
-      const roomy = edgeL >= front + 16;
-      const xL = roomy ? edgeL / 2 : -W, xR = roomy ? (vw + edgeR) / 2 : vw + W;
-
-      // Choose the crossings, top to bottom, ending at the parking spot.
-      const parkSec = park.closest('main > section');
-      const minGap = vh * 0.3; // crossings closer than this would make the road zig-zag too tightly
-      const legs = [];
-      const add = leg => { // keep the earlier of two crossings that are too close, unless the later one must stay
-        const tooClose = () => legs.length && leg.y - legs[legs.length - 1].y < minGap;
-        if (!leg.keep) { if (!tooClose()) legs.push(leg); return; }
-        while (tooClose() && !legs[legs.length - 1].keep) legs.pop();
-        legs.push(leg);
-      };
-      const straight = y => (a, b) => [{ x: a, y }, { x: b, y }];
-      const parkBox = pageBox(park), hills = $('.van-road');
-      lines.forEach(({ y, band, photos }) => {
-        const hillY = hills && pageBox(hills).bottom; // the hills sit in the clear band above the quote form
-        if (!photos && hills && hillY > band.a && hillY < band.b) {
-          add({ y: crest(hills, vw / 2, vw / 2)[0].y, make: (a, b) => crest(hills, a, b), keep: true });
-        } else if (y < parkBox.bottom) {
-          add({ y, make: straight(y), photos });
-        }
-      });
-      // The last crossing: below the form, ending under its middle.
-      const parkX = (parkBox.left + parkBox.right) / 2;
-      const parkY = lineY({ a: all[all.length - 1][1], b: pageBox(parkSec).bottom });
-      add({ y: parkY, make: straight(parkY), keep: true });
-
-      // Lay the road: straight crossings that alternate direction (the last always drives right
-      // to left), joined by straight drives down the margins.
-      const raw = [], corners = [];
-      legs.forEach((leg, k) => {
-        const leftward = (legs.length - 1 - k) % 2 === 0;
-        let a = leftward ? xR : xL, b = leftward ? xL : xR;
-        if (k === 0) a = leftward ? Math.min(a, vw - W / 2 - 8) : Math.max(a, W / 2 + 8); // start on screen
-        if (k === legs.length - 1) b = parkX;
-        const line = leg.make(a, b);
-        if (k > 0) corners.push(raw.length);       // down, then across
-        line.forEach(p => raw.push({ x: p.x, y: p.y, kind: 'across' }));
-        if (k < legs.length - 1) corners.push(raw.length - 1); // across, then down
-      });
-      // The first point after each drive down marks that stretch as 'down'.
-      corners.forEach((c, i) => { if (i % 2 === 1) raw[c].kind = 'down'; });
-
-      // Weaving: along each crossing through a row of photos, every other photo is lifted above
-      // the van (the covers-van class in site.css), so it drives over one and under the next.
-      // Each row starts the opposite way to the one before, like a woven checkerboard.
-      $$('.covers-van').forEach(el => el.classList.remove('covers-van'));
-      legs.filter(leg => leg.photos).forEach((leg, row) => {
-        $$(VAN_PHOTOS).map(el => ({ el, box: pageBox(el) }))
-          .filter(({ box }) => box.top < leg.y && box.bottom > leg.y - H)
-          .sort((p, q) => p.box.left - q.box.left)
-          .forEach(({ el }, i) => { if ((i + row) % 2) el.classList.add('covers-van'); });
-      });
-
-      // Round each corner into a curve that starts r before the corner and ends r after it.
-      const r = roomy ? Math.min(140, (edgeL + front) * 0.9) : 70; // big, even turns at the page edges
-      const dist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
-      const along = (from, to, d) => { const L = dist(from, to) || 1; return { x: from.x + (to.x - from.x) * d / L, y: from.y + (to.y - from.y) * d / L }; };
-      const run = [0]; // distance along the unrounded line, to keep each curve within half of its stretch
-      for (let i = 1; i < raw.length; i++) run.push(run[i - 1] + dist(raw[i - 1], raw[i]));
-      const pts = [], cornerMid = [];
-      for (let i = 0; i < raw.length; i++) {
-        const p = raw[i], c = corners.indexOf(i);
-        if (c < 0) { pts.push(p); continue; }
-        const before = run[i] - run[c > 0 ? corners[c - 1] : 0], after = run[c < corners.length - 1 ? corners[c + 1] : raw.length - 1] - run[i];
-        // A: r back along what's already laid down; B: r forward along the points still to come.
-        const backAt = rr => {
-          let need = rr, cur = p;
-          for (let k = pts.length - 1; k >= 0; k--) {
-            const d = dist(pts[k], cur);
-            if (d >= need) return { A: along(cur, pts[k], need), keep: k + 1 };
-            need -= d; cur = pts[k];
-          }
-          return { A: cur, keep: 0 };
-        };
-        const fwdAt = rr => {
-          let need = rr, cur = p, j = i + 1;
-          for (; j < raw.length; j++) {
-            const d = dist(cur, raw[j]);
-            if (d >= need) return { B: along(cur, raw[j], need), j };
-            need -= d; cur = raw[j];
-          }
-          return { B: cur, j };
-        };
-        const curve = (A, B) => Array.from({ length: 13 }, (_, n) => { // a quadratic curve with the corner as its control point
-          const t = n / 12, u = 1 - t;
-          return { x: u * u * A.x + 2 * u * t * p.x + t * t * B.x, y: u * u * A.y + 2 * u * t * p.y + t * t * B.y };
-        });
-        // the widest curve that keeps the van clear of content
-        let rr = Math.min(r, before / 2, after / 2), back, fwd, arc;
-        for (;;) {
-          back = backAt(rr); fwd = fwdAt(rr); arc = curve(back.A, fwd.B);
-          const clearOfContent = arc.every((q, n) => !hits(q, { x: arc[Math.min(12, n + 1)].x - arc[Math.max(0, n - 1)].x, y: arc[Math.min(12, n + 1)].y - arc[Math.max(0, n - 1)].y }));
-          if (clearOfContent || rr <= 16) break;
-          rr *= 0.75;
-        }
-        pts.length = back.keep;
-        const kindA = pts.length ? pts[pts.length - 1].kind : 'across';
-        arc.forEach((q, n) => {
-          pts.push({ x: q.x, y: q.y, kind: n ? 'curve' : kindA });
-          if (n === 6) cornerMid.push(pts.length - 1);
-        });
-        i = fwd.j - 1; // carry on from the first point after the curve
-      }
-      let total = 0;
-      pts.forEach((p, i) => { if (i) total += dist(pts[i - 1], p); p.s = total; });
-      // Each crossing belongs to the stretch of scrolling where its gap passes through the middle of the screen.
-      // The last one is near the bottom of the page, so it has to finish before the page runs out of scroll.
-      const lastRead = document.documentElement.scrollHeight - vh + vh * READ - 4;
-      const keys = [];
-      legs.forEach((leg, k) => {
-        const next = legs[k + 1], prev = legs[k - 1];
-        const h = Math.min(vh * 0.22, next ? (next.y - leg.y) / 3 : vh * 0.22, prev ? (leg.y - prev.y) / 3 : vh);
-        const end = next ? leg.y + h : Math.min(leg.y + h, lastRead);
-        const start = Math.max(end - 2 * h, prev ? keys[keys.length - 1].read + 1 : -Infinity);
-        keys.push({ read: start, s: k ? pts[cornerMid[2 * k - 1]].s : 0 });
-        keys.push({ read: end, s: next ? pts[cornerMid[2 * k]].s : total });
-      });
-      return { pts, keys, L: total };
-    }
-
-    // Where the scroll position asks the van to be (route distance).
-    function targetS() {
-      const read = scrollY + innerHeight * READ, k = route.keys;
-      if (read <= k[0].read) return k[0].s;
-      for (let i = 1; i < k.length; i++) {
-        if (read <= k[i].read) return k[i - 1].s + (k[i].s - k[i - 1].s) * (read - k[i - 1].read) / (k[i].read - k[i - 1].read);
-      }
-      return route.L;
-    }
-    function pointAt(d) {
-      const p = route.pts;
-      let lo = 1, hi = p.length - 1;
-      while (lo < hi) { const mid = (lo + hi) >> 1; if (p[mid].s < d) lo = mid + 1; else hi = mid; }
-      let i = lo;
-      while (i < p.length - 1 && p[i].s - p[i - 1].s < 0.01) i++; // skip repeated points
-      const a = p[i - 1], b = p[i], len = b.s - a.s;
-      const k = len > 0 ? Math.min(1, Math.max(0, (d - a.s) / len)) : 0;
-      const dir = len > 0 ? { x: (b.x - a.x) / len, y: (b.y - a.y) / len } : { x: -1, y: 0 };
-      return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dir, kind: b.kind };
-    }
-
-    // Which drawing to show. Across a gap it's always a side, even on steep hills; anywhere
-    // else the view follows the van's heading: side, then the corner view, then front or rear.
-    function viewAt(p, f) {
-      const x = p.dir.x * f, y = p.dir.y * f;
-      const side = x > 0 ? 'right' : 'left', end = y > 0 ? 'down' : 'up';
-      if (p.kind === 'across') return side;
-      const angle = Math.abs(Math.atan2(y, x) * 180 / Math.PI); // 0 = right, 90 = down/up, 180 = left
-      const fromSide = Math.min(angle, 180 - angle);
-      return fromSide < 25 ? side : fromSide > 65 ? end : end + '-' + side;
-    }
-
-    function rebuild() {
-      const frac = route && route.L ? s / route.L : null;
-      layer.style.height = '0'; // let the page shrink back before measuring it
-      route = buildRoute();
-      layer.style.height = document.documentElement.scrollHeight + 'px';
-      vanEl.style.transformOrigin = `${W / 2}px ${H * GROUND / ART_H}px`;
-      if (reduceMotion) s = route.L;                 // parked and still
-      else if (frac === null) s = targetS();         // first build: start where the reader is
-      else s = frac * route.L;                       // resized: same share of the trip
-      draw(pointAt(s));
-    }
-
-    function draw(p) {
-      const next = turn ? turn.steps[Math.min(turn.steps.length - 1, Math.floor(turn.t / TURN_TIME * turn.steps.length))] : viewAt(p, facing);
-      if (next !== view) { view = next; use.setAttribute('href', '#van-' + view); }
-      const side = view === 'right' || view === 'left';
-      // On a side view the van leans with the hill; atan(y/x) gives the same lean whichever way it faces.
-      const want = side && p.kind === 'across' && p.dir.x ? Math.atan(p.dir.y / p.dir.x) * 180 / Math.PI : 0;
-      // Ease the tilt so curves don't snap (a still, reduced-motion van takes the full tilt at once).
-      tilt += (Math.max(-25, Math.min(25, want)) - tilt) * (reduceMotion ? 1 : 0.3);
-      vanEl.style.transform = `translate(${p.x - W / 2}px, ${p.y - H * GROUND / ART_H}px) rotate(${tilt}deg)`;
-      const perPx = ART_W / W; // drawing units per screen pixel
-      art.style.setProperty('--bounce', `${bounce * perPx}px`);
-      art.style.setProperty('--dip', `${side ? dip : 0}deg`);
-      art.style.setProperty('--spin', `${spin}rad`);
-      art.style.setProperty('--lamp', lampT >= 0 ? Math.sin(Math.PI * Math.min(1, lampT / 0.45)).toFixed(3) : '0');
-    }
-
-    const busy = () => (menu && menu.classList.contains('open')) || (viewer && viewer.open);
-
-    function frame(now) {
-      const dt = Math.min(0.05, (now - (lastTime || now)) / 1000);
-      lastTime = now;
-      const vh = innerHeight, vw = document.documentElement.clientWidth;
-      layer.classList.toggle('is-hidden', !!busy() ||
-        (vw <= 720 && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName)));
-
-      // The van's spot comes straight from the scroll position, so it never falls behind and
-      // stops exactly when the page stops. The short easing only smooths out jerky scroll steps.
-      const target = targetS(), before = s;
-      s += (target - s) * (dt ? 1 - Math.exp(-dt / FOLLOW) : 1);
-      if (Math.abs(target - s) < 0.3) s = target;
-      const ds = s - before;
-      v = dt ? ds / dt : 0;
-      const p = pointAt(s);
-
-      // Scrolling back up a long way: the van swings around and drives back facing forward.
-      if (ds * facing < 0) backedUp -= ds * facing; else if (ds * facing > 0) backedUp = 0;
-      if (turn) {
-        turn.t += dt;
-        if (turn.t >= TURN_TIME) { facing = -facing; turn = null; }
-      } else if (backedUp > vh / 3) {
-        const from = viewAt(p, facing), to = viewAt(p, -facing), back = TURNS[to + '>' + from];
-        turn = { t: 0, steps: TURNS[from + '>' + to] || (back ? [...back].reverse() : [from, to]) };
-        backedUp = 0;
-      }
-
-      // Springs: the body pitches as the van speeds up and slows down, and settles when it stops.
-      const fwd = v * facing;                          // speed in the direction the van faces
-      const accel = dt ? (fwd - prevFwd) / dt : 0;
-      prevFwd = fwd;
-      if (Math.abs(fwd) > 60) moving = true;
-      if (moving && Math.abs(fwd) < 5) { moving = false; bounceV += 22; } // settles on its springs as it stops
-      dipV += (180 * (Math.max(-1, Math.min(1, -accel / 4000)) * 1.5 - dip) - 9 * dipV) * dt;
-      dip += dipV * dt;
-      bounceV += (-180 * bounce - 9 * bounceV) * dt;
-      bounce += bounceV * dt;
-      spin += ds * facing / (WHEEL_R * W);
-
-      // Parking: a nod and one blink of the headlights each time the van arrives.
-      if (!parked && facing === 1 && s >= route.L - 1 && Math.abs(v) < 5) { parked = true; dipV += 40; lampT = 0; }
-      if (parked && s < route.L - 40) parked = false;
-      if (lampT >= 0) { lampT += dt; if (lampT > 0.6) lampT = -1; }
-
-      const oldTilt = tilt;
-      draw(p);
-      if (view === 'right' || view === 'left') bounceV += Math.abs(tilt - oldTilt) * 4; // a little kick over each hill crest
-      requestAnimationFrame(frame);
-    }
-
-    let pending = false;
-    new ResizeObserver(() => {
-      if (pending) return;
-      pending = true;
-      requestAnimationFrame(() => { pending = false; rebuild(); });
-    }).observe(document.body);
-    rebuild();
-    if (!reduceMotion) requestAnimationFrame(frame);
-  }
-})();
+// ---------- Footer year ----------
+document.querySelector('[data-year]').textContent = new Date().getFullYear();

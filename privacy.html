@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy | Rolling Hills Painting Co.</title>
+<meta name="description" content="What Rolling Hills Painting Co. does with the details you send when you ask for a free quote.">
+<meta name="theme-color" content="#245027">
+<link rel="canonical" href="https://rollinghillspainting.com/privacy">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Rolling Hills Painting Co.">
+<meta property="og:title" content="Privacy Policy | Rolling Hills Painting Co.">
+<meta property="og:description" content="What Rolling Hills Painting Co. does with the details you send when you ask for a free quote.">
+<meta property="og:image" content="https://rollinghillspainting.com/assets/icons/rh-share.jpg">
+<link rel="icon" type="image/png" sizes="48x48" href="assets/icons/rh-favicon.png">
+<link rel="apple-touch-icon" href="assets/icons/rh-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;1,400&amp;display=swap">
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+
+<header class="header">
+  <a class="logo" href="index.html"><img src="assets/logos/rh-horizontal.png" width="900" height="290" alt="Rolling Hills Painting Co. home page"></a>
+</header>
+
+<main>
+<section class="tint privacy">
+  <h1>Privacy Policy</h1>
+  <p>When you ask for a quote, we collect your name, phone number, town and project details. We use them only to contact you about your project.</p>
+  <p>Our form goes through Formspree, which emails us your request and keeps a copy. Our web host and Google, which supplies the site’s font, can both see your IP address. We don’t use cookies, ads or visitor tracking.</p>
+  <p>We don’t sell your information. To have it deleted, email <a href="mailto:caden@rollinghillspainting.com">caden@rollinghillspainting.com</a> or call <a href="tel:+17172980275">(717) 298-0275</a>.</p>
+  <p class="updated">Last updated December 31, 2026</p>
+  <a class="button" href="index.html">Back to Home</a>
+</section>
+</main>
+
+<footer class="footer grid">
+  <img src="assets/logos/rh-stacked.png" width="900" height="766" loading="lazy" alt="Rolling Hills Painting Co.">
+  <p class="footer-contact"><a href="tel:+17172980275">(717) 298-0275</a><a href="mailto:caden@rollinghillspainting.com">caden@rollinghillspainting.com</a></p>
+  <p class="footer-license">PA Registered Contractor | PA240705<br>Insured | Goodville Mutual Insurance Company<br>© <span data-year>2026</span> Rolling Hills Painting Co.<br><a href="privacy.html">Privacy Policy</a></p>
+</footer>
+
+<!-- site.js expects the home page's menu and form, so this page sets its year by itself -->
+<script>
+document.querySelector('[data-year]').textContent = new Date().getFullYear();
+// Online, the address shows without ".html". The pages open without it there, but not on your own computer
+if (location.hostname === 'rollinghillspainting.com') history.replaceState(null, '', location.href.replace(/(index)?\.html/, ''));
+</script>
+</body>
+</html>

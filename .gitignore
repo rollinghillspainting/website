@@ -1,6 +1,21 @@
-# Original phone photos: ~185 MB of masters the site never loads.
-# Keep a backup somewhere else (cloud drive). The site uses assets/images/.
+# GitHub Pages publishes every file in the repo. Everything listed here stays on this computer only,
+# so keep a backup of it somewhere else (cloud drive).
+
+# Original photos and brand files. The site uses the copies in assets/
 originals/photos/
+main-ref/
+
+# Project notes and mock-ups
+CLAUDE.md
+DESIGN.md
+README.md
+design/*.md
+design/mockups/
+
+# Old photos the site doesn't use
+assets/images/exterior-stone-house-front-porch*
+assets/images/commercial-entry-door-red-barnwood*
+assets/images/interior-garage-door-slate-gray*
 
 # OS and editor clutter
 .DS_Store
