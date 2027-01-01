@@ -216,6 +216,27 @@ addEventListener('pointercancel', letGo);
 // The browser counts a drag as a click too. This stops it before it reaches a card. (detail is 0 for the keyboard, which never drags)
 cards.addEventListener('click', event => { if (dragged && event.detail) event.stopPropagation(); }, true);
 
+// Scrolling sideways over the cards turns them too: two fingers on a touchpad, or Shift and the mouse wheel
+let scrolled = 0;      // how many pixels this time
+let scrollStart = 0;   // the card it started from
+let scrollEnd;         // the timer that notices it has stopped
+
+cards.addEventListener('wheel', event => {
+  if (!event.shiftKey && Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;   // up and down still scrolls the page
+  const sideways = event.deltaX || event.deltaY;   // with Shift, some browsers still call it up and down
+  event.preventDefault();   // a swipe to the side can also mean "go back a page"
+  if (scrolled === 0) scrollStart = Math.round(turn);
+  scrolled += sideways;
+  turnTo(turn + sideways / (reviews[0].offsetWidth + 16));
+  clearTimeout(scrollEnd);
+  scrollEnd = setTimeout(() => {
+    let goal = Math.round(turn);
+    if (goal === scrollStart && Math.abs(scrolled) > 40) goal += Math.sign(scrolled);   // the same as with a short drag
+    scrolled = 0;
+    turnTo(goal);
+  }, 120);
+}, { passive: false });   // without this the browser doesn't allow preventDefault here
+
 // Erin's review is too long for its card, so Read More opens all of it
 const fullReview = document.querySelector('.full-review');
 document.querySelector('.read-more').addEventListener('click', () => {
@@ -256,82 +277,125 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
 // ---------- Map ----------
 // Pointing at a town, on the map or in the list, marks it in both places.
 // The numbers are each town's x and y on the map. The comment in the map's code says how to work them out.
+// A third word says where the name goes when the map doesn't already show it, so it doesn't cover another one. Without it: right.
+// Rheems is really at 329, 392, but our star is there, so its dot sits just beside the star.
 const towns = {
-  'Akron': [722, 347], 'Annville': [396, 103], 'Avon': [534, 89], 'Bainbridge': [238, 442],
-  'Brickerville': [633, 251], 'Brownstown': [706, 390], 'Campbelltown': [315, 182], 'Clay': [684, 261],
-  'Cleona': [429, 94], 'Columbia': [400, 521], 'Conestoga': [580, 652], 'Cornwall': [500, 203],
-  'East Petersburg': [567, 423], 'East Prospect': [381, 608], 'Elizabethtown': [294, 354],
-  'Falmouth': [187, 386], 'Goldsboro': [133, 350], 'Hallam': [293, 564], 'Hershey': [243, 168],
-  'Hopeland': [659, 248], 'Hummelstown': [176, 197], 'Lancaster': [614, 513], 'Landisville': [506, 442],
-  'Lebanon': [487, 91], 'Leola': [738, 438], 'Lititz': [611, 348], 'Manchester': [169, 482],
+  'Akron': [722, 347], 'Annville': [396, 103], 'Avon': [534, 89], 'Bainbridge': [238, 442, 'left'],
+  'Brickerville': [633, 251], 'Brownstown': [706, 390, 'below'], 'Campbelltown': [315, 182], 'Clay': [684, 261],
+  'Cleona': [429, 94], 'Columbia': [400, 521], 'Conestoga': [580, 652, 'below'], 'Cornwall': [500, 203],
+  'East Petersburg': [567, 423], 'East Prospect': [381, 608, 'left'], 'Elizabethtown': [294, 354],
+  'Falmouth': [187, 386, 'above'], 'Goldsboro': [133, 350, 'above'], 'Hallam': [293, 564], 'Hershey': [243, 168],
+  'Hopeland': [659, 248], 'Hummelstown': [176, 197, 'below'], 'Lancaster': [614, 513], 'Landisville': [506, 442],
+  'Lebanon': [487, 91], 'Leola': [738, 438], 'Lititz': [611, 348], 'Manchester': [169, 482, 'above'],
   'Manheim': [517, 339], 'Marietta': [349, 488], 'Maytown': [316, 462], 'Middletown': [156, 288],
-  'Millersville': [563, 560], 'Mount Gretna': [435, 224], 'Mount Joy': [401, 414], 'Mount Wolf': [184, 482],
-  'Mountville': [480, 508], 'Palmdale': [272, 154], 'Palmyra': [304, 136], 'Penryn': [544, 294],
-  'Quentin': [473, 172], 'Rheems': [329, 392], 'Rohrerstown': [555, 495], 'Rothsville': [675, 354],
-  'Royalton': [164, 308], 'Salunga': [481, 438], 'Schaefferstown': [625, 153], 'Union Deposit': [211, 157],
-  'Washington Boro': [438, 559], 'Willow Street': [649, 595], 'Witmer': [715, 497], 'Wrightsville': [371, 534],
-  'York Haven': [174, 413], 'Yorkana': [313, 601],
+  'Millersville': [563, 560, 'above'], 'Mount Gretna': [435, 224], 'Mount Joy': [401, 414, 'above'],
+  'Mount Wolf': [184, 482], 'Mountville': [480, 508], 'Palmdale': [272, 154, 'left'], 'Palmyra': [304, 136],
+  'Penryn': [544, 294, 'above'], 'Quentin': [473, 172, 'left'], 'Rheems': [314, 376, 'left'],
+  'Rohrerstown': [555, 495], 'Rothsville': [675, 354], 'Royalton': [164, 308, 'below'], 'Salunga': [481, 438],
+  'Schaefferstown': [625, 153, 'left'], 'Union Deposit': [211, 157, 'above'], 'Washington Boro': [438, 559, 'left'],
+  'Willow Street': [649, 595], 'Witmer': [715, 497], 'Wrightsville': [371, 534], 'York Haven': [174, 413, 'above'],
+  'Yorkana': [313, 601, 'above'],
 };
 const map = document.querySelector('.map > svg');
-const marker = map.querySelector('.marker');
-const markerName = marker.querySelector('text');
-const nameBox = marker.querySelector('.name-box');
 const townList = document.querySelector('.towns');
 
-// every name in the list gets its own <span>, so one name can light up
+// Every town gets its own pin on the map, a dot and its name in a box, and its own <span> in the list.
+// They are there from the start and only change their class, so nothing jumps when the mouse moves on
+map.querySelector('.pins').innerHTML = Object.keys(towns).map(town => `
+  <g class="pin" data-town="${town}" style="translate: ${towns[town][0]}px ${towns[town][1]}px">
+    <rect rx="6"/><text>${town}</text><circle r="9"/>
+  </g>`).join('');
 townList.querySelectorAll('h3 + p').forEach(names => {
-  names.innerHTML = names.textContent.split(', ').map(town => `<span>${town}</span>`).join(', ');
+  names.innerHTML = names.textContent.split(', ').map(town => `<span data-town="${town}">${town}</span>`).join(', ');
 });
+const marks = [...document.querySelectorAll('[data-town]')];
+const mapNames = [...map.querySelectorAll('.served text')];
 
-function markTown(town) {
-  const names = [...map.querySelectorAll('.served text')];
-  [...names, ...townList.querySelectorAll('span')].forEach(name => name.classList.toggle('on', name.textContent === town));
-  const spot = towns[town];
-  if (!spot) {
-    marker.classList.remove('on');
-    nameBox.remove();
-    return;
-  }
-  marker.style.translate = `${spot[0]}px ${spot[1]}px`;
-  marker.getBoundingClientRect();   // makes the browser move it now. Otherwise it would slide in from the last town
-  marker.classList.add('on');
+// How a name sits on each side of its dot: what lines up with the dot, how far sideways, how far down (1em is the letter size)
+const sides = {
+  right: ['start', 17, '.3em'], left: ['end', -17, '.3em'], above: ['middle', 0, '-.8em'], below: ['middle', 0, '1.5em'],
+};
 
-  // small towns aren't named on the map (on a phone even fewer are), so the marker shows their name itself
-  const drawn = names.find(name => name.textContent === town && name.getClientRects().length);
-  markerName.textContent = drawn ? '' : town;
-  const name = drawn ?? markerName;
-  const size = name.getBBox();
-  nameBox.setAttribute('x', size.x - 7);
-  nameBox.setAttribute('y', size.y + size.height * .1);   // a little lower than the letters' own space, to stay off other names
-  nameBox.setAttribute('width', size.width + 14);
-  nameBox.setAttribute('height', size.height * .8);
-  nameBox.classList.toggle('city', name.classList.contains('city'));   // on phones Lancaster's name is moved, so the box goes along
-  name.before(nameBox);   // right behind the name
+// Puts a pin's name exactly over the name on the map, or next to the dot if the map doesn't name that town (on a phone most aren't)
+function placeName(town) {
+  const pin = map.querySelector(`.pin[data-town="${town}"]`);
+  const text = pin.querySelector('text');
+  const box = pin.querySelector('rect');
+  const drawn = mapNames.find(name => name.textContent === town && name.getClientRects().length);
+  const [x, y, side = 'right'] = towns[town];
+  const [anchor, nameX, nameY] = drawn
+    ? [drawn.getAttribute('text-anchor') ?? 'start', drawn.getAttribute('x') - x, drawn.getAttribute('y') - y]
+    : sides[side];
+  text.setAttribute('text-anchor', anchor);
+  text.setAttribute('x', nameX);
+  text.setAttribute('y', nameY);
+  for (const part of [text, box]) part.setAttribute('class', drawn?.getAttribute('class') ?? '');   // some names have their own size, or another place on phones
+  const size = text.getBBox();
+  box.setAttribute('x', size.x - 7);
+  box.setAttribute('y', size.y + size.height * .1);   // a little lower than the letters' own space, to stay off other names
+  box.setAttribute('width', size.width + 14);
+  box.setAttribute('height', size.height * .8);
+  box.style.transformOrigin = { start: 'left', middle: 'center', end: 'right' }[anchor];   // the paint starts at the dot
 }
 
-// the town whose name is under the pointer, or else the nearest one within 22 pixels
+let shownTown;   // the town that is lit up now
+let nextTown;    // the one that will be, after the pause
+let pickedTown;  // the one somebody clicked. It stays on while the mouse is somewhere else
+let pause;
+
+function showTown(town) {
+  if (town === shownTown) return;
+  shownTown = town;
+  if (town) placeName(town);
+  marks.forEach(mark => mark.classList.toggle('on', mark.dataset.town === town));
+}
+
+function switchTo(town, wait) {
+  if (town === nextTown) return;
+  nextTown = town;
+  clearTimeout(pause);
+  pause = setTimeout(showTown, wait, town);
+}
+
+// The mouse has to stay for a moment. Towns it only passes don't light up, and a gap between two names doesn't switch it off
+function pointAt(town) {
+  switchTo(town ?? pickedTown, town ? 60 : 300);
+}
+
+function pick(town, wait = 0) {
+  pickedTown = town;
+  switchTo(town, wait);
+}
+
+// the town whose name is under the pointer, or else the nearest one within 24 pixels
 function townAt(event) {
   if (towns[event.target.textContent]) return event.target.textContent;
   const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(map.getScreenCTM().inverse());   // from screen to map
+  const pixel = 900 / map.clientWidth;   // the map is 900 wide in its own numbers
   let nearest;
-  let closest = 22 * 900 / map.clientWidth;   // the map is 900 wide in its own numbers
+  let closest = 24 * pixel;
   for (const town in towns) {
-    const distance = Math.hypot(point.x - towns[town][0], point.y - towns[town][1]);
+    let distance = Math.hypot(point.x - towns[town][0], point.y - towns[town][1]);
+    if (town === shownTown) distance -= 6 * pixel;   // halfway between two towns it keeps the one it has
     if (distance < closest) { nearest = town; closest = distance; }
   }
   return nearest;
 }
 
-map.addEventListener('pointermove', event => { if (event.pointerType === 'mouse') markTown(townAt(event)); });
-map.addEventListener('click', event => markTown(townAt(event)));   // a tap on a touch screen
-map.addEventListener('pointerleave', () => markTown());
-townList.addEventListener('pointerover', event => { if (event.pointerType === 'mouse') markTown(event.target.textContent); });
-townList.addEventListener('pointerleave', () => markTown());
+const withMouse = action => event => { if (event.pointerType === 'mouse') action(event); };   // a finger taps instead
+map.addEventListener('pointermove', withMouse(event => pointAt(townAt(event))));
+map.addEventListener('pointerleave', withMouse(() => pointAt()));
+map.addEventListener('click', event => pick(townAt(event)));
+townList.addEventListener('pointermove', withMouse(event => pointAt(event.target.dataset.town)));
+townList.addEventListener('pointerleave', withMouse(() => pointAt()));
 townList.addEventListener('click', event => {
-  if (!towns[event.target.textContent]) return;
-  markTown(event.target.textContent);
-  if (innerWidth < 1200) map.scrollIntoView({ block: 'nearest' });   // there the map is above the list, maybe off the screen
+  const town = event.target.dataset.town;
+  if (!town) return;
+  const away = innerWidth < 1200 && map.getBoundingClientRect().top < 0;   // there the map is above the list, maybe off the screen
+  if (away) map.scrollIntoView({ block: 'nearest' });
+  pick(town, away ? 450 : 0);   // it waits until the map has arrived, so the paint can be seen rolling on
 });
+addEventListener('resize', () => { if (shownTown) placeName(shownTown); });   // a phone turned sideways shows more names
 
 // ---------- Quote form ----------
 // With a data-endpoint the request is sent in the background. Without one the visitor's email app opens.

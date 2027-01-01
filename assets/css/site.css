@@ -598,21 +598,25 @@ html:has(.full-review[open]) { overflow: hidden; background: color-mix(in srgb, 
 .map .river { fill: var(--water-text); stroke: none; font-size: 19px; font-weight: 400; font-style: italic; letter-spacing: .04em; }
 .hq { fill: var(--amber); stroke: var(--forest); stroke-width: 2.5px; stroke-linejoin: round; }
 
-/* the town someone points at: a bigger dot, and a box behind its name. The dot slides from one town to the next */
-.marker { opacity: 0; pointer-events: none; transition: opacity var(--fast); }
-.marker.on { opacity: 1; transition: opacity var(--fast), translate var(--smooth) var(--ease); }
-.marker circle { fill: var(--amber); stroke: var(--forest); stroke-width: 3px; }
-.name-box { fill: var(--amber); transition: opacity var(--fast); }
-@starting-style { .name-box { opacity: 0; } }   /* fades in each time it is put behind a name */
-.map text.on, .marker text { stroke: none; }
+/* the town someone points at: a bigger dot, and amber paint that rolls on behind its name */
+.pins { pointer-events: none; }
+.pin { opacity: 0; transition: opacity .25s; }
+.pin circle { fill: var(--amber); stroke: var(--forest); stroke-width: 3px; scale: .5; transition: scale var(--smooth) var(--ease); }
+.pin rect { fill: var(--amber); scale: 0 1; transform-box: fill-box; transition: scale var(--smooth) var(--ease); }
+.map .pin text { stroke: none; }
+.pin.on { opacity: 1; }
+.pin.on circle, .pin.on rect { scale: 1; }
 
 .key { display: flex; flex-wrap: wrap; gap: 4px 32px; margin-top: 16px; font-size: var(--small); }
 .key span { display: inline-flex; align-items: center; gap: 10px; }
 .key svg { width: 24px; }
 
 .towns { grid-area: 2 / 1 / 3 / 5; margin-top: 16px; padding-right: 32px; font-size: var(--small); line-height: 1.45; }
-.towns span { border-radius: 3px; white-space: nowrap; cursor: pointer; transition: background-color var(--fast), box-shadow var(--fast); }
-.towns .on { background: var(--amber); box-shadow: 0 0 0 3px var(--amber); }   /* the shadow makes it wider without moving the words */
+.towns span {   /* the same paint. The margin takes back the padding, so the words don't move */
+  margin: 0 -2px; padding: 1px 2px; border-radius: 4px; white-space: nowrap; cursor: pointer;
+  background: linear-gradient(var(--amber), var(--amber)) no-repeat 0 / 0 100%; transition: background-size var(--smooth) var(--ease);
+}
+.towns .on { background-size: 100% 100%; }
 .pick { column-span: all; font-style: italic; }
 @media (scripting: none) { .pick { display: none; } }
 .towns h3 { margin-top: 20px; font-size: 20px; font-weight: 600; }
@@ -636,8 +640,8 @@ html:has(.full-review[open]) { overflow: hidden; background: color-mix(in srgb, 
   /* the bigger names would bump into things, so these four move: right, then down */
   .map .middletown { transform: translate(-22px, -23px); }
   .map .hershey { transform: translate(-10px, 10px); }
-  .map .east-petersburg { transform: translate(-96px, -14px); }
-  .map .city { transform: translate(-35px, 6px); }
+  .map .east-petersburg { transform: translate(-100px, -22px); }
+  .map .city { transform: translate(-26px, 6px); }
   .towns { columns: 1; }
 }
 
